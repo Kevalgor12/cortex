@@ -16,7 +16,7 @@
     animation: flash-danger 0.5s ease-out;
   }
 
-  // ---- Equation ----
+  // Equation
   &__equation {
     display: flex;
     align-items: center;
@@ -45,7 +45,7 @@
     color: var(--text-faint);
   }
 
-  // ---- Options ----
+  // Options
   &__options {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

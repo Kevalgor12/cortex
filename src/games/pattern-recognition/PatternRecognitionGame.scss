@@ -21,7 +21,7 @@
     animation: flash-danger 0.5s ease-out;
   }
 
-  // ---- The shown sequence ----
+  // The shown sequence
   &__sequence {
     display: flex;
     gap: 10px;
@@ -70,7 +70,7 @@
     margin-bottom: 20px;
   }
 
-  // ---- Answer options ----
+  // Answer options
   &__options {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

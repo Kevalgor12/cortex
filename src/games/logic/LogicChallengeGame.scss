@@ -23,7 +23,7 @@
     margin-bottom: 22px;
   }
 
-  // ---- The series ----
+  // The series
   &__sequence {
     display: flex;
     flex-wrap: wrap;
@@ -54,7 +54,7 @@
     background: color-mix(in srgb, var(--accent, var(--primary)) 12%, var(--surface));
   }
 
-  // ---- Options ----
+  // Options
   &__options {
     display: grid;
     grid-template-columns: repeat(2, 1fr);

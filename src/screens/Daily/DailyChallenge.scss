@@ -62,7 +62,7 @@
     justify-content: center;
   }
 
-  // ---- Intro ----
+  // Intro
   &__intro {
     text-align: center;
     display: flex;
@@ -120,7 +120,7 @@
     max-width: 380px;
   }
 
-  // ---- Round ----
+  // Round
   &__round {
     display: flex;
     flex-direction: column;
@@ -187,7 +187,7 @@
     }
   }
 
-  // ---- Options ----
+  // Options
   &__options {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -243,7 +243,7 @@
     }
   }
 
-  // ---- Odd grid ----
+  // Odd grid
   &__odd-grid {
     display: grid;
     grid-template-columns: repeat(var(--cols), 1fr);
@@ -275,7 +275,7 @@
     }
   }
 
-  // ---- Result ----
+  // Result
   &__result {
     display: flex;
     flex-direction: column;
