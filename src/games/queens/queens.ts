@@ -3,7 +3,9 @@
 // touch (not even diagonally). Puzzles are generated to have a UNIQUE solution.
 //
 // Strategy: build a valid placement first, grow connected colour regions from
-// each queen, then verify with a solver that the placement is the only answer.
+// each queen, repair them until the placement is the only answer, then keep the
+// board only if it can be solved by deduction - no guessing required. Hints use
+// the same deductions, so every hint comes with a reason.
 
 export interface QueensPuzzle {
   size: number;
@@ -176,40 +178,173 @@ function breakSolution(size: number, regions: number[], cols: number[], other: n
   return false;
 }
 
+function touches(a: number, b: number, size: number): boolean {
+  const dr = Math.abs(Math.floor(a / size) - Math.floor(b / size));
+  const dc = Math.abs((a % size) - (b % size));
+  return dr <= 1 && dc <= 1;
+}
+
+/** Would a crown on `a` rule out a crown on `b`? */
+function excludes(a: number, b: number, size: number, regions: number[]): boolean {
+  if (a === b) return false;
+  return (
+    Math.floor(a / size) === Math.floor(b / size) ||
+    a % size === b % size ||
+    regions[a] === regions[b] ||
+    touches(a, b, size)
+  );
+}
+
+/** Every square ruled out by the crowns already on the board. */
+export function eliminatedBy(crowns: number[], puzzle: QueensPuzzle): Set<number> {
+  const out = new Set<number>();
+  puzzle.regions.forEach((_, i) => {
+    if (crowns.some((crown) => excludes(crown, i, puzzle.size, puzzle.regions))) out.add(i);
+  });
+  return out;
+}
+
+type UnitKind = 'region' | 'row' | 'column';
+
+interface Unit {
+  kind: UnitKind;
+  /** Region id, or the row / column number counting from 0. */
+  id: number;
+  cells: number[];
+}
+
+function unitIdOf(kind: UnitKind, cell: number, size: number, regions: number[]): number {
+  if (kind === 'region') return regions[cell];
+  return kind === 'row' ? Math.floor(cell / size) : cell % size;
+}
+
+// Regions first: they are the easiest to scan by eye, so hints prefer them.
+function unitsOf(size: number, regions: number[]): Unit[] {
+  const cells = range(size * size);
+  return (['region', 'row', 'column'] as const).flatMap((kind) =>
+    range(size).map((id) => ({ kind, id, cells: cells.filter((i) => unitIdOf(kind, i, size, regions) === id) })),
+  );
+}
+
+/** Units that still need a crown; `cells` holds only their open squares. */
+function pendingUnits(units: Unit[], open: Set<number>, crowns: Set<number>): Unit[] {
+  return units
+    .filter((u) => !u.cells.some((i) => crowns.has(i)))
+    .map((u) => ({ ...u, cells: u.cells.filter((i) => open.has(i)) }));
+}
+
+interface Step {
+  type: 'place' | 'cross';
+  cell: number;
+  reason: string;
+}
+
+function placeStep(cell: number, { kind }: Unit): Step {
+  const name = kind === 'region' ? 'colour region' : kind;
+  return { type: 'place', cell, reason: `This is the only square still open in its ${name}, so the crown goes here.` };
+}
+
+function blockStep(cell: number, { kind, id }: Unit): Step {
+  const where = kind === 'region' ? 'a neighbouring colour region' : `${kind} ${id + 1}`;
+  return { type: 'cross', cell, reason: `A crown here would block every open square in ${where}, so mark this one off.` };
+}
+
+function groupStep(cell: number, group: Unit[], lines: number[], into: UnitKind): Step {
+  const list = (ids: number[]) =>
+    [...ids].sort((a, b) => a - b).map((id) => id + 1).join(', ').replace(/, (\d+)$/, ' and $1');
+  const count = group.length === 2 ? 'two' : 'three';
+  const reason =
+    into === 'region'
+      ? `The open squares in ${group[0].kind}s ${list(group.map((u) => u.id))} all sit in the same ${count} colour regions, so those regions get their crowns there. Mark this one off.`
+      : `There are ${count} colour regions that only fit in ${into}s ${list(lines)}, so their crowns use up those ${into}s. Mark this one off.`;
+  return { type: 'cross', cell, reason };
+}
+
+function combinations<T>(items: T[], count: number): T[][] {
+  if (count === 0) return [[]];
+  return items.flatMap((item, i) => combinations(items.slice(i + 1), count - 1).map((rest) => [item, ...rest]));
+}
+
+const GROUP_DIRECTIONS: [UnitKind, UnitKind][] = [
+  ['region', 'row'],
+  ['region', 'column'],
+  ['row', 'region'],
+  ['column', 'region'],
+];
+
+// Two regions that only fit in the same two rows fill both of those rows, so no
+// other region can use them. The same goes for groups of three, for columns, and
+// the other way round.
+function findGroupStep(pending: Unit[], open: Set<number>, size: number, regions: number[]): Step | null {
+  for (const count of [2, 3]) {
+    for (const [from, into] of GROUP_DIRECTIONS) {
+      for (const group of combinations(pending.filter((u) => u.kind === from), count)) {
+        const own = new Set(group.flatMap((u) => u.cells));
+        const lines = new Set([...own].map((i) => unitIdOf(into, i, size, regions)));
+        if (lines.size !== count) continue;
+        const cell = [...open].find((i) => !own.has(i) && lines.has(unitIdOf(into, i, size, regions)));
+        if (cell !== undefined) return groupStep(cell, group, [...lines], into);
+      }
+    }
+  }
+  return null;
+}
+
+// The next deduction a player could make from the open squares, easiest first.
+function nextStep(units: Unit[], open: Set<number>, crowns: Set<number>, size: number, regions: number[]): Step | null {
+  const pending = pendingUnits(units, open, crowns);
+
+  const single = pending.find((u) => u.cells.length === 1);
+  if (single) return placeStep(single.cells[0], single);
+
+  // Tightest units first - those give the easiest deductions to follow.
+  for (const unit of [...pending].sort((a, b) => a.cells.length - b.cells.length)) {
+    for (const cell of open) {
+      if (!unit.cells.includes(cell) && unit.cells.every((i) => excludes(cell, i, size, regions))) {
+        return blockStep(cell, unit);
+      }
+    }
+  }
+  return findGroupStep(pending, open, size, regions);
+}
+
+/** Can the board be finished by deduction alone? If so its answer is unique. */
+function solvableByLogic(size: number, regions: number[]): boolean {
+  const units = unitsOf(size, regions);
+  const open = new Set(range(size * size));
+  const crowns = new Set<number>();
+  while (crowns.size < size) {
+    const step = nextStep(units, open, crowns, size, regions);
+    if (!step) return false;
+    open.delete(step.cell);
+    if (step.type === 'place') {
+      crowns.add(step.cell);
+      for (const i of [...open]) if (excludes(step.cell, i, size, regions)) open.delete(i);
+    }
+  }
+  return true;
+}
+
 // Grow regions from the placement, then repair until the placement is the only
-// solution.
+// solution. Boards that would need a guess are thrown away and tried again.
 export function createQueensPuzzle(size = 8): QueensPuzzle {
-  for (let attempt = 0; attempt < 120; attempt++) {
+  for (;;) {
     const cols = randomPlacement(size);
     if (!cols) continue;
     const regions = growRegions(size, cols);
 
-    let repaired = true;
-    for (let step = 0; step < 500; step++) {
+    for (let step = 0; step < 200; step++) {
       const other = findOtherSolution(size, regions, cols);
-      if (!other) break;
-      if (!breakSolution(size, regions, cols, other)) {
-        repaired = false;
+      if (!other) {
+        if (solvableByLogic(size, regions)) return { size, regions, solution: cols };
         break;
       }
-      if (step === 499) repaired = false;
-    }
-    if (repaired && findOtherSolution(size, regions, cols) === null) {
-      return { size, regions, solution: cols };
+      if (!breakSolution(size, regions, cols, other)) break;
     }
   }
-
-  // Fallback (should effectively never happen): best-effort layout.
-  const cols = randomPlacement(size)!;
-  const regions = growRegions(size, cols);
-  for (let step = 0; step < 400; step++) {
-    const other = findOtherSolution(size, regions, cols);
-    if (!other || !breakSolution(size, regions, cols, other)) break;
-  }
-  return { size, regions, solution: cols };
 }
 
-export interface QueensEval {
+interface QueensEval {
   solved: boolean;
   conflicts: Set<number>;
 }
@@ -224,17 +359,7 @@ export function evaluateQueens(queenCells: number[], puzzle: QueensPuzzle): Quee
     for (let b = a + 1; b < queenCells.length; b++) {
       const ca = queenCells[a];
       const cb = queenCells[b];
-      const ra = Math.floor(ca / size);
-      const rb = Math.floor(cb / size);
-      const cca = ca % size;
-      const ccb = cb % size;
-
-      const sameRow = ra === rb;
-      const sameCol = cca === ccb;
-      const sameRegion = regions[ca] === regions[cb];
-      const touching = Math.abs(ra - rb) <= 1 && Math.abs(cca - ccb) <= 1;
-
-      if (sameRow || sameCol || sameRegion || touching) {
+      if (excludes(ca, cb, size, regions)) {
         conflicts.add(ca);
         conflicts.add(cb);
       }
@@ -246,63 +371,29 @@ export function evaluateQueens(queenCells: number[], puzzle: QueensPuzzle): Quee
 
 interface QueensHint {
   cell: number;
+  /** The mark the cell should end up with: 0 = empty, 1 = X, 2 = crown. */
+  mark: number;
   reason: string;
 }
 
-// Suggest the next crown with a reason. Prefer a "naked single" a player can
-// actually deduce - a region, row or column with exactly one square still free
-// of every placed crown - and explain it. Otherwise fall back to the unique
-// solution with a why-it-fits reason.
+// Suggest the next move with a reason. Mistakes come first, because any
+// deduction built on a wrong mark would be wrong too.
 export function queensHint(marks: number[], puzzle: QueensPuzzle): QueensHint | null {
   const { size, regions, solution } = puzzle;
-  const total = size * size;
+  const answer = new Set(solution.map((c, r) => r * size + c));
 
-  const crowns: number[] = [];
-  marks.forEach((m, i) => m === 2 && crowns.push(i));
+  const wrongCrown = marks.findIndex((m, i) => m === 2 && !answer.has(i));
+  if (wrongCrown >= 0)
+    return { cell: wrongCrown, mark: 0, reason: "This crown can't stay here - with it in place the rest of the board can't be finished. Tap to remove it." };
+  const wrongCross = marks.findIndex((m, i) => m === 1 && answer.has(i));
+  if (wrongCross >= 0)
+    return { cell: wrongCross, mark: 2, reason: 'This square was ruled out too early - it does hold a crown.' };
 
-  const eliminated = new Array<boolean>(total).fill(false);
-  crowns.forEach((cr) => {
-    const cr_r = Math.floor(cr / size);
-    const cr_c = cr % size;
-    const cr_reg = regions[cr];
-    for (let i = 0; i < total; i++) {
-      const r = Math.floor(i / size);
-      const c = i % size;
-      if (r === cr_r || c === cr_c || regions[i] === cr_reg) eliminated[i] = true;
-      if (Math.abs(r - cr_r) <= 1 && Math.abs(c - cr_c) <= 1) eliminated[i] = true;
-    }
-  });
-  marks.forEach((m, i) => m === 1 && (eliminated[i] = true));
+  const crowns = new Set<number>();
+  marks.forEach((m, i) => m === 2 && crowns.add(i));
+  const ruledOut = eliminatedBy([...crowns], puzzle);
+  const open = new Set(range(size * size).filter((i) => marks[i] === 0 && !ruledOut.has(i)));
 
-  const isCandidate = (i: number) => marks[i] !== 2 && !eliminated[i];
-  const regionHasCrown = (reg: number) => crowns.some((cr) => regions[cr] === reg);
-
-  for (let reg = 0; reg < size; reg++) {
-    if (regionHasCrown(reg)) continue;
-    const open: number[] = [];
-    for (let i = 0; i < total; i++) if (regions[i] === reg && isCandidate(i)) open.push(i);
-    if (open.length === 1)
-      return { cell: open[0], reason: 'This is the only square left in its colour region, so the crown goes here.' };
-  }
-  for (let r = 0; r < size; r++) {
-    if (crowns.some((cr) => Math.floor(cr / size) === r)) continue;
-    const open: number[] = [];
-    for (let c = 0; c < size; c++) if (isCandidate(r * size + c)) open.push(r * size + c);
-    if (open.length === 1)
-      return { cell: open[0], reason: 'Every other square in this row is ruled out, so the crown is here.' };
-  }
-  for (let c = 0; c < size; c++) {
-    if (crowns.some((cr) => cr % size === c)) continue;
-    const open: number[] = [];
-    for (let r = 0; r < size; r++) if (isCandidate(r * size + c)) open.push(r * size + c);
-    if (open.length === 1)
-      return { cell: open[0], reason: 'Only one square is still open in this column, so the crown is here.' };
-  }
-
-  const target = solution.map((c, r) => r * size + c).find((cell) => marks[cell] !== 2);
-  if (target === undefined) return null;
-  return {
-    cell: target,
-    reason: 'This is the crown for its colour region - the one square that shares no row or column with another crown and never touches one.',
-  };
+  const step = nextStep(unitsOf(size, regions), open, crowns, size, regions);
+  return step && { cell: step.cell, mark: step.type === 'place' ? 2 : 1, reason: step.reason };
 }

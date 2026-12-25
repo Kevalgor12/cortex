@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameProps } from '../../types/game';
 
 import { cssVars } from '../../lib/cssVars';
+import { sfx } from '../../lib/feedback';
 
 import { createBoard, memorizeDuration, recallDuration, type MemoryBoard } from './board';
 import GameFrame from '../../components/GameFrame/GameFrame';
-import { scoreRound } from '../../engine/scoring';
+import { gainFor, type RoundGain } from '../../engine/scoring';
 import { STARTING_LIVES, useGameSession } from '../../engine/useGameSession';
 import { useCountdown } from '../../hooks/useCountdown';
 import { useRunRecorder } from '../../hooks/useRunRecorder';
@@ -17,14 +18,18 @@ const REVEAL_MS = { clear: 550, fail: 1100 };
 
 type Phase = 'memorize' | 'recall' | 'reveal';
 
+// One board per level: clearing a board is what makes the next one bigger.
+const levelFor = (cleared: number) => Math.min(cleared + 1, MAX_LEVEL);
+
 export default function VisualMemoryGame({ meta, onExit }: GameProps) {
   const { state, start: startSession, submit } = useGameSession();
-  const { highScore, isNewHighScore, unlocked } = useRunRecorder(meta.id, state);
+  const { highScore, previousBest, isNewHighScore, unlocked } = useRunRecorder(meta.id, state);
 
   const [board, setBoard] = useState<MemoryBoard | null>(null);
   const [phase, setPhase] = useState<Phase>('memorize');
   const [found, setFound] = useState<number[]>([]);
   const [wrong, setWrong] = useState<number | null>(null);
+  const [gain, setGain] = useState<RoundGain | null>(null);
 
   // Refs keep the timer/deferred callbacks reading current values.
   const boardRef = useRef<MemoryBoard | null>(null);
@@ -44,13 +49,13 @@ export default function VisualMemoryGame({ meta, onExit }: GameProps) {
   const litSet = useMemo(() => new Set(board?.lit ?? []), [board]);
 
   const startRound = useCallback(
-    (round: number) => {
+    (cleared: number) => {
       resolvedRef.current = false;
-      const level = Math.min(round + 1, MAX_LEVEL);
-      const next = createBoard(level);
+      const next = createBoard(levelFor(cleared));
       setBoard(next);
       setFound([]);
       setWrong(null);
+      setGain(null);
       setPhase('memorize');
       startTimer(memorizeDuration(next));
     },
@@ -72,15 +77,21 @@ export default function VisualMemoryGame({ meta, onExit }: GameProps) {
       stopTimer();
 
       const snapshot = stateRef.current;
-      const level = Math.min(snapshot.round + 1, MAX_LEVEL);
-      const points = success ? scoreRound(getProgress(), snapshot.streak, level) : 0;
+      const earned = success ? gainFor(snapshot, getProgress(), levelFor(snapshot.cleared)) : null;
 
+      setGain(earned);
       setPhase('reveal');
+
+      if (success) sfx.correct(snapshot.streak);
+      else sfx.wrong();
+      if (earned?.bonusLife) sfx.bonusLife();
+
       const willEnd = !success && snapshot.lives <= 1;
+      if (!willEnd) submit(success, earned?.points);
       advanceRef.current = window.setTimeout(
         () => {
-          submit(success, points);
-          if (!willEnd) startRound(snapshot.round + 1);
+          if (willEnd) submit(false);
+          else startRound(snapshot.cleared + (success ? 1 : 0));
         },
         success ? REVEAL_MS.clear : REVEAL_MS.fail,
       );
@@ -103,8 +114,10 @@ export default function VisualMemoryGame({ meta, onExit }: GameProps) {
 
       if (current.lit.includes(index)) {
         const next = [...foundRef.current, index];
+        foundRef.current = next;
         setFound(next);
         if (next.length === current.lit.length) finishRound(true);
+        else sfx.tap();
       } else {
         setWrong(index);
         finishRound(false);
@@ -156,8 +169,11 @@ export default function VisualMemoryGame({ meta, onExit }: GameProps) {
       streak={state.streak}
       lives={state.lives}
       maxLives={STARTING_LIVES}
+      level={levelFor(state.cleared)}
+      gain={gain}
       bestStreak={state.bestStreak}
       highScore={highScore}
+      previousBest={previousBest}
       isNewHighScore={isNewHighScore}
       unlocked={unlocked}
       timerProgress={timer.progress}
@@ -169,19 +185,21 @@ export default function VisualMemoryGame({ meta, onExit }: GameProps) {
         <div className="memory">
           <p className={`memory__label memory__label--${phase}`}>{label}</p>
 
-          <div
-            className={`memory__grid${phase === 'reveal' && !cleared ? ' is-shake' : ''}`}
-            ref={cssVars({ '--cols': size })}
-          >
-            {Array.from({ length: size * size }, (_, index) => (
-              <button
-                key={index}
-                className={`memory__tile ${tileState(index)}`.trim()}
-                onClick={() => handleTile(index)}
-                disabled={phase !== 'recall'}
-                aria-label={`Tile ${index + 1}`}
-              />
-            ))}
+          <div className="memory__tray">
+            <div
+              className={`memory__grid${phase === 'reveal' && !cleared ? ' is-shake' : ''}`}
+              ref={cssVars({ '--cols': size })}
+            >
+              {Array.from({ length: size * size }, (_, index) => (
+                <button
+                  key={index}
+                  className={`memory__tile ${tileState(index)}`.trim()}
+                  onClick={() => handleTile(index)}
+                  disabled={phase !== 'recall'}
+                  aria-label={`Tile ${index + 1}`}
+                />
+              ))}
+            </div>
           </div>
         </div>
       )}

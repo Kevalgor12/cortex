@@ -1,8 +1,11 @@
+// Recessed neumorphic timer progress track.
 .timer-bar {
   width: 100%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-2);
+  height: 12px;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--tray-bg);
+  box-shadow: var(--tray-shadow-subtle);
   overflow: hidden;
 
   &__fill {
@@ -11,29 +14,26 @@
     transform: scaleX(var(--pct, 1));
     transform-origin: left center;
     border-radius: inherit;
-    // Only the colour eases; the per-frame rAF scale stays crisp.
-    transition: background 0.4s ease;
+    box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
+    transition: background-color 0.35s ease;
     will-change: transform;
   }
 
-  // Calm - themed to the active game's accent.
   &__fill--calm {
-    background: linear-gradient(90deg, var(--accent, var(--primary)), var(--primary-bright));
+    background: var(--accent, var(--sage));
   }
 
-  // Warning - half the clock gone.
   &__fill--warn {
-    background: linear-gradient(90deg, var(--warning), #fbbf24);
+    background: var(--ochre);
   }
 
-  // Danger - nearly out of time.
   &__fill--danger {
-    background: linear-gradient(90deg, var(--danger), #fb7185);
-    animation: timer-flash 0.7s ease-in-out infinite;
+    background: var(--danger);
+    animation: timer-flash 0.65s ease-in-out infinite;
   }
 }
 
 @keyframes timer-flash {
   0%, 100% { opacity: 1; }
-  50%      { opacity: 0.5; }
+  50%      { opacity: 0.55; }
 }

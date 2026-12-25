@@ -4,7 +4,7 @@
 // `withSeededRandom` swaps Math.random for a seeded stream just for the
 // duration of a synchronous generation call, then restores it.
 
-export function mulberry32(seed: number): () => number {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return function () {
     a = (a + 0x6d2b79f5) | 0;

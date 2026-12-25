@@ -1,8 +1,16 @@
+// Micro-glassmorphic floating HUD pill strip.
 .hud {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 14px 20px;
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid rgba(28, 25, 23, 0.07);
+  box-shadow: var(--glass-shadow), inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
 
   &__block {
     display: flex;
@@ -10,6 +18,10 @@
     gap: 3px;
     flex: 1;
 
+    &--score {
+      position: relative;
+      flex: 1.5;
+    }
     &--center {
       align-items: center;
     }
@@ -19,83 +31,144 @@
   }
 
   &__label {
-    font-size: 0.68rem;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 0.64rem;
+    font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: var(--text-faint);
+    color: var(--text-muted);
+    white-space: nowrap;
+
+    &.is-record {
+      color: var(--terracotta-lip);
+    }
   }
 
-  &__score {
-    font-size: 1.5rem;
+  // Points just earned, floating up off the score.
+  &__gain {
+    position: absolute;
+    left: 0;
+    top: calc(100% + 5px);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--sage);
+    color: #FFFFFF;
+    font-family: var(--font-display);
+    font-size: 0.84rem;
+    font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 2;
+    animation: gain-float 0.7s ease-out both;
+  }
+
+  &__gain-label {
+    font-size: 0.72rem;
+  }
+
+  @keyframes gain-float {
+    0%   { transform: translateY(10px) scale(0.8); opacity: 0; }
+    25%  { transform: translateY(0) scale(1.06); opacity: 1; }
+    75%  { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(6px); opacity: 0; }
+  }
+
+  &__level {
+    font-family: var(--font-display);
+    font-size: 1.32rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1;
-    animation: score-pop 0.35s ease-out;
+    color: var(--ink);
+    animation: score-pop 0.28s var(--ease-press);
+  }
+
+  &__score {
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+    line-height: 1;
+    color: var(--ink);
+    animation: score-pop 0.28s var(--ease-press);
   }
 
   &__streak {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: 1.25rem;
+    font-family: var(--font-display);
+    font-size: 1.32rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     line-height: 1;
     color: var(--text-muted);
     transition: color 0.2s ease;
-    animation: score-pop 0.3s ease-out;
+    animation: score-pop 0.25s var(--ease-press);
   }
 
   &__flame {
-    width: 1.05em;
-    height: 1.05em;
+    width: 1em;
+    height: 1em;
   }
 
   &__streak.is-hot {
-    color: var(--warning);
+    color: var(--terracotta);
     .hud__flame {
-      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.6));
-      animation: float-soft 1.4s ease-in-out infinite;
+      animation: float-soft 1.3s ease-in-out infinite;
     }
   }
 
-  // Every 5th streak gets a bigger celebratory pop.
   &__streak.is-milestone {
-    animation: streak-milestone 0.6s ease-out;
+    animation: streak-milestone 0.55s ease-out;
   }
 
   &__lives {
     display: inline-flex;
-    gap: 6px;
-    padding-top: 4px;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--tray-bg);
+    box-shadow: var(--tray-shadow-subtle);
   }
 
   @keyframes streak-milestone {
-    0% {
-      transform: scale(1);
-    }
-    35% {
-      transform: scale(1.4);
-      filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.9));
-    }
-    100% {
-      transform: scale(1);
-    }
+    0% { transform: scale(1); }
+    35% { transform: scale(1.3); }
+    100% { transform: scale(1); }
   }
 
+  // Physical glowing dot-LEDs for lives
   &__life {
-    width: 11px;
-    height: 11px;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
-    background: var(--success);
-    box-shadow: 0 0 8px rgba(34, 197, 94, 0.45);
-    transition: all 0.25s ease;
+    background: radial-gradient(circle at 35% 30%, #6CD1A2 0%, var(--sage) 65%, var(--sage-lip) 100%);
+    box-shadow:
+      0 1.5px 0 var(--sage-lip),
+      0 0 8px rgba(61, 139, 104, 0.45);
+    transition: all 0.22s ease;
 
     &.is-lost {
-      background: var(--surface-2);
-      box-shadow: none;
-      transform: scale(0.8);
+      background: #D7D0C5;
+      box-shadow: inset 0 2px 3px rgba(28, 25, 23, 0.22);
+      transform: scale(0.86);
+    }
+  }
+}
+
+@media (max-width: 440px) {
+  .hud {
+    padding: 12px 14px;
+    gap: 8px;
+
+    &__lives {
+      gap: 5px;
+      padding: 5px 8px;
     }
   }
 }

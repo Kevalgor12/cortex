@@ -77,13 +77,52 @@ const alternatingAdd: Series = () => {
   return terms;
 };
 
+// Constant difference going down: 30, 26, 22, 18, ...
+const countdown: Series = (level) => {
+  const diff = rand(2, 4 + level);
+  const start = diff * (TOTAL - 1) + rand(1, 12);
+  return Array.from({ length: TOTAL }, (_, i) => start - i * diff);
+};
+
+// Double, then nudge by a constant: 3, 7, 15, 31, ...
+const doublePlus: Series = () => {
+  const nudge = pick([-1, 1, 2]);
+  const terms = [rand(2, 5)];
+  for (let i = 1; i < TOTAL; i++) terms.push(terms[i - 1] * 2 + nudge);
+  return terms;
+};
+
+// Two operations taking turns: x2, +3, x2, +3, ...
+const doubleThenAdd: Series = () => {
+  const add = rand(1, 5);
+  const terms = [rand(2, 6)];
+  for (let i = 1; i < TOTAL; i++) terms.push(i % 2 === 1 ? terms[i - 1] * 2 : terms[i - 1] + add);
+  return terms;
+};
+
 function seriesForLevel(level: number): Series[] {
   if (level <= 1) return [arithmetic];
-  if (level === 2) return [arithmetic, growingDiff];
-  if (level === 3) return [arithmetic, growingDiff, geometric];
+  if (level === 2) return [arithmetic, countdown, growingDiff];
+  if (level === 3) return [countdown, growingDiff, geometric];
   if (level === 4) return [growingDiff, geometric, fibonacci];
-  if (level === 5) return [geometric, fibonacci, alternatingAdd];
-  return [geometric, fibonacci, alternatingAdd, growingDiff];
+  if (level === 5) return [geometric, fibonacci, alternatingAdd, doublePlus];
+  return [fibonacci, alternatingAdd, growingDiff, doublePlus, doubleThenAdd];
+}
+
+/**
+ * The next term under every rule family that fits the visible terms. Some short
+ * series fit two rules (2, 3, 5, 8 could go on to 12 or 13), which would make a
+ * well-reasoned answer count as wrong, so those are never served.
+ */
+function plausibleNext([a, b, c, d]: number[]): Set<number> {
+  const [d1, d2, d3] = [b - a, c - b, d - c];
+  const next = new Set<number>();
+  if (d2 - d1 === d3 - d2) next.add(d + d3 + (d3 - d2)); // steady or growing step
+  if (d1 === d3) next.add(d + d2); // alternating steps
+  if (c === a + b && d === b + c) next.add(c + d); // sum of the previous two
+  if (d1 !== 0 && d2 * d2 === d1 * d3) next.add(d + (d3 * d3) / d2); // multiply, plus a constant
+  if (b === a * 2 && d === c * 2) next.add(d + d2); // double, then add
+  return next;
 }
 
 // Tempting wrong answers: near misses plus common "wrong rule" extrapolations.
@@ -120,12 +159,11 @@ function buildOptions(sequence: number[], answer: number): number[] {
 }
 
 export function createLogicChallenge(level: number): LogicChallenge {
-  const generate = () => pick(seriesForLevel(level))(level);
-
-  let terms = generate();
-  // Keep numbers tidy: whole, non-negative, and no repeats in the run.
-  let guard = 0;
-  while (guard++ < 20 && !isClean(terms)) terms = generate();
+  // Keep numbers tidy and the answer unambiguous. A plain arithmetic series is
+  // always both, so it backs up the (vanishingly rare) run of rejects.
+  let terms = pick(seriesForLevel(level))(level);
+  for (let i = 0; i < 40 && !isFair(terms); i++) terms = pick(seriesForLevel(level))(level);
+  if (!isFair(terms)) terms = arithmetic(level);
 
   const sequence = terms.slice(0, VISIBLE);
   const answer = terms[VISIBLE];
@@ -134,9 +172,10 @@ export function createLogicChallenge(level: number): LogicChallenge {
   return { sequence, answer, options, answerIndex: options.indexOf(answer) };
 }
 
-function isClean(terms: number[]): boolean {
+function isFair(terms: number[]): boolean {
   return (
     terms.every((n) => Number.isInteger(n) && n >= 0) &&
-    new Set(terms).size === terms.length
+    new Set(terms).size === terms.length &&
+    plausibleNext(terms).size === 1
   );
 }

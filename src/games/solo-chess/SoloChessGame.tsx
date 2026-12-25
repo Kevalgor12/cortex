@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { GameProps } from '../../types/game';
 
-import { readValue, writeValue } from '../../lib/storage';
+import { sfx } from '../../lib/feedback';
 
 import {
+  applyCapture,
   captureTargets,
   countPieces,
   createSoloChessPuzzle,
@@ -20,11 +21,11 @@ import { RefreshIcon } from '../../components/icons';
 import PuzzleBar from '../../components/PuzzleBar/PuzzleBar';
 import PuzzleResult from '../../components/PuzzleResult/PuzzleResult';
 import { useHintCooldown } from '../../hooks/useHintCooldown';
+import { usePuzzleRun } from '../../hooks/usePuzzleRun';
 import './SoloChessGame.scss';
 
 const SIZE = 6;
 const PIECES = 7;
-const BEST_KEY = 'solo-chess:best';
 
 const GLYPH: Record<PieceType, string> = {
   queen: '♛',
@@ -33,92 +34,73 @@ const GLYPH: Record<PieceType, string> = {
   knight: '♞',
 };
 
-const clone = (board: Board): Board => board.map((p) => (p ? { ...p } : null));
-
 export default function SoloChessGame({ meta, onExit }: GameProps) {
   const [initial, setInitial] = useState<Board>(() => createSoloChessPuzzle(SIZE, PIECES).board);
-  const [board, setBoard] = useState<Board>(() => clone(initial));
+  const [board, setBoard] = useState<Board>(initial);
   const [selected, setSelected] = useState<number | null>(null);
   const [history, setHistory] = useState<Board[]>([]);
-  const [solved, setSolved] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [best, setBest] = useState<number | null>(() => readValue<number | null>(BEST_KEY, null));
-  const [isBest, setIsBest] = useState(false);
   const [hintMove, setHintMove] = useState<{ from: number; to: number } | null>(null);
   const [hintMsg, setHintMsg] = useState('');
-  const [hintUsed, setHintUsed] = useState(false);
   const hint = useHintCooldown();
+  const { run, restart, markHint, finish } = usePuzzleRun(meta.id);
+  const { solved } = run;
 
   const solvedRef = useRef(false);
   solvedRef.current = solved;
-  const startRef = useRef(performance.now());
-  const hintUsedRef = useRef(false);
-  const hintMoveRef = useRef<{ from: number; to: number } | null>(null);
-  hintMoveRef.current = hintMove;
-
-  useEffect(() => {
-    if (solved) return;
-    const id = window.setInterval(() => setElapsed(performance.now() - startRef.current), 250);
-    return () => window.clearInterval(id);
-  }, [solved, board]);
 
   const dismissHint = useCallback(() => {
     setHintMove(null);
     setHintMsg('');
   }, []);
 
-  const reset = useCallback(
-    (base: Board) => {
-      setBoard(clone(base));
+  // Boards are never mutated, so history can hold them directly. Any change of
+  // position makes the current hint out of date.
+  const showBoard = useCallback(
+    (next: Board) => {
+      setBoard(next);
       setSelected(null);
-      setHistory([]);
-      setSolved(false);
-      setIsBest(false);
-      setElapsed(0);
-      startRef.current = performance.now();
-      setHintMove(null);
-      setHintMsg('');
-      setHintUsed(false);
-      hintUsedRef.current = false;
-      hint.reset();
+      dismissHint();
     },
-    [hint],
+    [dismissHint],
   );
 
   // Suggest a solvable capture and explain why it's the move to make now. The
-  // hint stays until that capture is played (see clickSquare) or dismissed.
+  // hint stays until the board changes or it is dismissed.
   const useHint = useCallback(() => {
     if (!hint.ready || solvedRef.current) return;
     const suggestion = soloHint(board, SIZE);
-    if (!suggestion) return;
-
-    setHintMove({ from: suggestion.from, to: suggestion.to });
-    setHintMsg(suggestion.reason);
-    setHintUsed(true);
-    hintUsedRef.current = true;
-    setSelected(suggestion.from);
+    if (suggestion) {
+      setHintMove({ from: suggestion.from, to: suggestion.to });
+      setHintMsg(suggestion.reason);
+      setSelected(suggestion.from);
+    } else {
+      setHintMsg("This position can't be cleared any more. Undo a capture and try another order.");
+    }
+    markHint();
     hint.use();
-  }, [board, hint]);
+  }, [board, hint, markHint]);
 
   const newGame = useCallback(() => {
     const next = createSoloChessPuzzle(SIZE, PIECES).board;
     setInitial(next);
-    reset(next);
-  }, [reset]);
+    setHistory([]);
+    showBoard(next);
+    hint.reset();
+    restart();
+  }, [hint, restart, showBoard]);
 
-  const restart = useCallback(() => {
+  // Same puzzle, so the clock and any hint used still count.
+  const replay = useCallback(() => {
     if (solvedRef.current) return;
-    reset(initial);
-  }, [initial, reset]);
+    setHistory([]);
+    showBoard(initial);
+  }, [initial, showBoard]);
 
   const undo = useCallback(() => {
-    setHistory((h) => {
-      if (!h.length) return h;
-      setBoard(h[h.length - 1]);
-      setSelected(null);
-      return h.slice(0, -1);
-    });
-  }, []);
+    if (!history.length) return;
+    showBoard(history[history.length - 1]);
+    setHistory(history.slice(0, -1));
+  }, [history, showBoard]);
 
   const targets = selected !== null ? captureTargets(board, selected, SIZE) : [];
 
@@ -141,36 +123,15 @@ export default function SoloChessGame({ meta, onExit }: GameProps) {
 
       // Capturing.
       if (targets.includes(cell)) {
-        const mover = board[selected]!;
-        const next = clone(board);
-        next[cell] = { type: mover.type, moves: mover.moves + 1 };
-        next[selected] = null;
+        const next = applyCapture(board, selected, cell);
+        setHistory((h) => [...h, board]);
+        showBoard(next);
 
-        setHistory((h) => [...h, clone(board)]);
-        setBoard(next);
-        setSelected(null);
-
-        // Playing the suggested capture fulfils the hint - retire it.
-        const move = hintMoveRef.current;
-        if (move && selected === move.from && cell === move.to) {
-          setHintMove(null);
-          setHintMsg('');
-        }
-
-        if (countPieces(next) === 1) {
-          const time = performance.now() - startRef.current;
-          setElapsed(time);
-          setSolved(true);
-          const prevBest = readValue<number | null>(BEST_KEY, null);
-          if (!hintUsedRef.current && (prevBest === null || time < prevBest)) {
-            writeValue(BEST_KEY, time);
-            setBest(time);
-            setIsBest(true);
-          }
-        }
+        if (countPieces(next) === 1) finish();
+        else sfx.tap();
       }
     },
-    [board, selected, targets],
+    [board, finish, selected, showBoard, targets],
   );
 
   const remaining = countPieces(board);
@@ -178,18 +139,11 @@ export default function SoloChessGame({ meta, onExit }: GameProps) {
 
   return (
     <div className="chess" data-game={meta.id}>
-      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={elapsed} onExit={onExit} />
+      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={run.elapsedMs} onExit={onExit} />
 
       <main className="chess__body container">
         {solved ? (
-          <PuzzleResult
-            elapsedMs={elapsed}
-            bestMs={best}
-            isBest={isBest}
-            hintUsed={hintUsed}
-            onNew={newGame}
-            onExit={onExit}
-          />
+          <PuzzleResult run={run} onNew={newGame} onExit={onExit} />
         ) : (
           <>
             <p className="chess__hint">
@@ -197,39 +151,41 @@ export default function SoloChessGame({ meta, onExit }: GameProps) {
               <span className="chess__progress">{remaining} left</span>
             </p>
 
-            <div className="chess__board">
-              {board.map((piece, i) => {
-                const dark = (Math.floor(i / SIZE) + (i % SIZE)) % 2 === 1;
-                const isSel = selected === i;
-                const isTarget = targets.includes(i);
-                const classes = [
-                  'chess__sq',
-                  dark ? 'is-dark' : 'is-light',
-                  isSel ? 'is-selected' : '',
-                  isTarget ? 'is-target' : '',
-                  hintMove?.from === i ? 'is-hint-from' : '',
-                  hintMove?.to === i ? 'is-hint-to' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-                return (
-                  <button key={i} className={classes} onClick={() => clickSquare(i)} aria-label={`Square ${i + 1}`}>
-                    {piece && (
-                      <span className={`chess__piece${piece.moves >= 2 ? ' is-spent' : ''}`}>
-                        {GLYPH[piece.type]}
-                        {piece.moves > 0 && (
-                          <span className="chess__moves">
-                            {Array.from({ length: piece.moves }, (_, m) => (
-                              <span key={m} className="chess__pip" />
-                            ))}
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    {isTarget && <span className="chess__ring" />}
-                  </button>
-                );
-              })}
+            <div className="chess__tray">
+              <div className="chess__board">
+                {board.map((piece, i) => {
+                  const dark = (Math.floor(i / SIZE) + (i % SIZE)) % 2 === 1;
+                  const isSel = selected === i;
+                  const isTarget = targets.includes(i);
+                  const classes = [
+                    'chess__sq',
+                    dark ? 'is-dark' : 'is-light',
+                    isSel ? 'is-selected' : '',
+                    isTarget ? 'is-target' : '',
+                    hintMove?.from === i ? 'is-hint-from' : '',
+                    hintMove?.to === i ? 'is-hint-to' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <button key={i} className={classes} onClick={() => clickSquare(i)} aria-label={`${'abcdef'[i % SIZE]}${SIZE - Math.floor(i / SIZE)}, ${piece ? `${piece.type}, ${2 - piece.moves} moves left` : 'empty'}`}>
+                      {piece && (
+                        <span className={`chess__piece${piece.moves >= 2 ? ' is-spent' : ''}`}>
+                          {GLYPH[piece.type]}
+                          {piece.moves > 0 && (
+                            <span className="chess__moves">
+                              {Array.from({ length: piece.moves }, (_, m) => (
+                                <span key={m} className="chess__pip" />
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {isTarget && <span className="chess__ring" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <HintBanner message={hintMsg} onDismiss={dismissHint} />
@@ -244,7 +200,7 @@ export default function SoloChessGame({ meta, onExit }: GameProps) {
               <Button variant="subtle" onClick={undo} disabled={history.length === 0}>
                 Undo
               </Button>
-              <Button variant="subtle" onClick={restart}>
+              <Button variant="subtle" onClick={replay} disabled={history.length === 0}>
                 <RefreshIcon />
                 Restart
               </Button>

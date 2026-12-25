@@ -144,17 +144,6 @@ export function SparkleIcon({ className }: IconProps) {
   );
 }
 
-export function ChartIcon({ className }: IconProps) {
-  return (
-    <svg {...base} className={className} aria-hidden="true">
-      <path d="M5 4v15a1 1 0 0 0 1 1h14" />
-      <rect x="8" y="12" width="3" height="5" rx="0.6" />
-      <rect x="13" y="9" width="3" height="8" rx="0.6" />
-      <rect x="18" y="6" width="3" height="11" rx="0.6" />
-    </svg>
-  );
-}
-
 export function MedalIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden="true">
@@ -291,6 +280,51 @@ export function ZipIcon({ className }: IconProps) {
       <circle cx="6.5" cy="6.5" r="1.4" fill="currentColor" stroke="none" />
       <circle cx="18" cy="18.5" r="1.6" fill="currentColor" stroke="none" />
       <path d="M5 19h8" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M5 12h14" />
+      <path d="m13 6 6 6-6 6" />
+    </svg>
+  );
+}
+
+export function UserIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 19.5c1.5-3.5 4.2-5 7-5s5.5 1.5 7 5" />
+    </svg>
+  );
+}
+
+export function SoundOnIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" />
+    </svg>
+  );
+}
+
+export function SoundOffIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+      <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </svg>
+  );
+}
+
+export function ShareIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M12 15V4M8 7.5 12 3.5l4 4" />
+      <path d="M6 11.5v7.5h12v-7.5" />
     </svg>
   );
 }

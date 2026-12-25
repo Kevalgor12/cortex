@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export interface Countdown {
-  /** Milliseconds remaining, updated each frame for a smooth timer bar. */
-  remaining: number;
-  /** Fraction of time remaining, 0..1. */
+interface Countdown {
+  /** Fraction of time remaining, 0..1, updated each frame for a smooth timer bar. */
   progress: number;
-  isRunning: boolean;
   start: (durationMs: number) => void;
   stop: () => void;
   /** Live progress read from refs - safe to call inside event handlers. */
@@ -23,7 +20,6 @@ export interface Countdown {
 export function useCountdown(onExpire: () => void): Countdown {
   const [remaining, setRemaining] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [isRunning, setIsRunning] = useState(false);
 
   const rafRef = useRef<number | null>(null);
   const endRef = useRef(0);
@@ -46,7 +42,6 @@ export function useCountdown(onExpire: () => void): Countdown {
     if (left <= 0) {
       cancelFrame();
       runningRef.current = false;
-      setIsRunning(false);
       onExpireRef.current();
       return;
     }
@@ -56,7 +51,6 @@ export function useCountdown(onExpire: () => void): Countdown {
   const stop = useCallback(() => {
     cancelFrame();
     runningRef.current = false;
-    setIsRunning(false);
   }, []);
 
   const start = useCallback(
@@ -67,7 +61,6 @@ export function useCountdown(onExpire: () => void): Countdown {
       runningRef.current = true;
       setDuration(durationMs);
       setRemaining(durationMs);
-      setIsRunning(true);
       rafRef.current = requestAnimationFrame(tick);
     },
     [tick],
@@ -98,5 +91,5 @@ export function useCountdown(onExpire: () => void): Countdown {
   useEffect(() => cancelFrame, []);
 
   const progress = duration > 0 ? remaining / duration : 0;
-  return { remaining, progress, isRunning, start, stop, getProgress };
+  return { progress, start, stop, getProgress };
 }

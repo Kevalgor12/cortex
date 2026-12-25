@@ -39,8 +39,11 @@ export default function OddOneOutGame({ meta, onExit }: GameProps) {
       streak={game.streak}
       lives={game.lives}
       maxLives={game.maxLives}
+      level={game.level}
+      gain={game.gain}
       bestStreak={game.bestStreak}
       highScore={game.highScore}
+      previousBest={game.previousBest}
       isNewHighScore={game.isNewHighScore}
       unlocked={game.unlocked}
       timerProgress={game.timerProgress}
@@ -52,28 +55,30 @@ export default function OddOneOutGame({ meta, onExit }: GameProps) {
         <div className={`odd${result ? ` odd--${result}` : ''}`}>
           <p className="odd__prompt">Tap the odd one out</p>
 
-          <div className="odd__grid" ref={cssVars({ '--cols': challenge.size })}>
-            {Array.from({ length: challenge.size * challenge.size }, (_, i) => {
-              const isOdd = i === challenge.oddIndex;
-              const stateClass =
-                phase === 'reveal'
-                  ? isOdd
-                    ? 'is-correct'
-                    : i === selection
-                      ? 'is-wrong'
-                      : 'is-dim'
-                  : '';
-              return (
-                <button
-                  key={i}
-                  className={`odd__tile ${stateClass}`.trim()}
-                  ref={cssVars({ '--tile': isOdd ? challenge.oddColor : challenge.baseColor })}
-                  onClick={() => game.answer(i, isOdd)}
-                  disabled={phase === 'reveal'}
-                  aria-label={`Tile ${i + 1}`}
-                />
-              );
-            })}
+          <div className="odd__tray">
+            <div className="odd__grid" ref={cssVars({ '--cols': challenge.size })}>
+              {Array.from({ length: challenge.size * challenge.size }, (_, i) => {
+                const isOdd = i === challenge.oddIndex;
+                const stateClass =
+                  phase === 'reveal'
+                    ? isOdd
+                      ? 'is-correct'
+                      : i === selection
+                        ? 'is-wrong'
+                        : 'is-dim'
+                    : '';
+                return (
+                  <button
+                    key={i}
+                    className={`odd__tile ${stateClass}`.trim()}
+                    ref={cssVars({ '--tile': isOdd ? challenge.oddColor : challenge.baseColor })}
+                    onClick={() => game.answer(i, isOdd)}
+                    disabled={phase === 'reveal'}
+                    aria-label={`Tile ${i + 1}`}
+                  />
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

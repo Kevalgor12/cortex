@@ -5,6 +5,7 @@ import PatternCell from './PatternCell';
 import { createPatternChallenge, type PatternChallenge } from './patterns';
 import GameFrame from '../../components/GameFrame/GameFrame';
 import { useChallengeGame } from '../../engine/useChallengeGame';
+import { useOptionKeys } from '../../hooks/useOptionKeys';
 import './PatternRecognitionGame.scss';
 
 const DIFFICULTY: DifficultyConfig = {
@@ -23,6 +24,9 @@ export default function PatternRecognitionGame({ meta, onExit }: GameProps) {
   });
 
   const { challenge, phase, selection } = game;
+  useOptionKeys(4, game.status === 'playing' && phase === 'answer', (i) =>
+    game.answer(i, i === challenge?.answerIndex),
+  );
   const result =
     phase === 'reveal' && challenge
       ? selection === challenge.answerIndex
@@ -38,8 +42,11 @@ export default function PatternRecognitionGame({ meta, onExit }: GameProps) {
       streak={game.streak}
       lives={game.lives}
       maxLives={game.maxLives}
+      level={game.level}
+      gain={game.gain}
       bestStreak={game.bestStreak}
       highScore={game.highScore}
+      previousBest={game.previousBest}
       isNewHighScore={game.isNewHighScore}
       unlocked={game.unlocked}
       timerProgress={game.timerProgress}
@@ -49,13 +56,15 @@ export default function PatternRecognitionGame({ meta, onExit }: GameProps) {
     >
       {challenge && (
         <div className={`pattern${result ? ` pattern--${result}` : ''}`}>
-          <div className="pattern__sequence">
-            {challenge.sequence.map((cell, i) => (
-              <div className="pattern__cell" key={i}>
-                <PatternCell cell={cell} />
-              </div>
-            ))}
-            <div className="pattern__cell pattern__cell--mystery">?</div>
+          <div className="pattern__tray">
+            <div className="pattern__sequence">
+              {challenge.sequence.map((cell, i) => (
+                <div className="pattern__cell" key={i}>
+                  <PatternCell cell={cell} />
+                </div>
+              ))}
+              <div className="pattern__cell pattern__cell--mystery">?</div>
+            </div>
           </div>
 
           <p className="pattern__prompt">Which comes next?</p>

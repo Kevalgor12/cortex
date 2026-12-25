@@ -62,9 +62,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'well-rounded',
     name: 'Well Rounded',
-    description: 'Try all five games',
+    description: 'Try all nine games',
     icon: BrainIcon,
-    test: (g) => g.gamesTried >= 5,
+    test: (g) => g.gamesTried >= 9,
   },
   {
     id: 'dedicated',

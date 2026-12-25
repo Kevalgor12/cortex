@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { GameProps } from '../../types/game';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
-import { readValue, writeValue } from '../../lib/storage';
+import { sfx } from '../../lib/feedback';
 
-import { areAdjacent, createZipPuzzle, isSolved, zipHint, type ZipPuzzle } from './zip';
+import { canStep, createZipPuzzle, isSolved, zipHint, type ZipPuzzle } from './zip';
 import Button from '../../components/Button/Button';
 import HintBanner from '../../components/HintBanner/HintBanner';
 import HintButton from '../../components/HintButton/HintButton';
@@ -13,124 +13,130 @@ import { RefreshIcon } from '../../components/icons';
 import PuzzleBar from '../../components/PuzzleBar/PuzzleBar';
 import PuzzleResult from '../../components/PuzzleResult/PuzzleResult';
 import { useHintCooldown } from '../../hooks/useHintCooldown';
+import { usePuzzleRun } from '../../hooks/usePuzzleRun';
 import './ZipGame.scss';
 
 const SIZE = 6;
-const BEST_KEY = 'zip:best';
+const MAX_DRAG_BACK = 3;
+
+// Cells from just after `from` up to `to`, when they share a row or column.
+function straightRun(from: number, to: number, size: number): number[] {
+  const sameRow = Math.floor(from / size) === Math.floor(to / size);
+  const sameColumn = from % size === to % size;
+  if (!sameRow && !sameColumn) return [];
+  const step = Math.sign(to - from) * (sameRow ? 1 : size);
+  return Array.from({ length: Math.abs((to - from) / step) }, (_, i) => from + step * (i + 1));
+}
 
 export default function ZipGame({ meta, onExit }: GameProps) {
   const [puzzle, setPuzzle] = useState<ZipPuzzle>(() => createZipPuzzle(SIZE));
   const [path, setPath] = useState<number[]>(() => [puzzle.numbers.indexOf(1)]);
-  const [solved, setSolved] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [best, setBest] = useState<number | null>(() => readValue<number | null>(BEST_KEY, null));
-  const [isBest, setIsBest] = useState(false);
+  const [history, setHistory] = useState<number[][]>([]);
   const [hintCell, setHintCell] = useState<number | null>(null);
+  const [hintBack, setHintBack] = useState(false);
   const [hintMsg, setHintMsg] = useState('');
-  const [hintUsed, setHintUsed] = useState(false);
   const hint = useHintCooldown();
+  const { run, restart, markHint, finish } = usePuzzleRun(meta.id);
+  const { solved } = run;
 
   const pathRef = useRef(path);
   pathRef.current = path;
   const solvedRef = useRef(false);
   solvedRef.current = solved;
-  const startRef = useRef(performance.now());
-  const drawingRef = useRef(false);
+  // The path as it was when the current drag began, or null when not drawing.
+  const dragStartRef = useRef<number[] | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const hintUsedRef = useRef(false);
-  const hintCellRef = useRef<number | null>(null);
-  hintCellRef.current = hintCell;
-
-  // Stopwatch - a 1-tick interval is plenty for a m:ss display, and the final
-  // time is measured precisely from performance.now on solve.
-  useEffect(() => {
-    if (solved) return;
-    const id = window.setInterval(() => setElapsed(performance.now() - startRef.current), 250);
-    return () => window.clearInterval(id);
-  }, [solved, puzzle]);
 
   const dismissHint = useCallback(() => {
     setHintCell(null);
     setHintMsg('');
   }, []);
 
-  const newGame = useCallback(() => {
-    const next = createZipPuzzle(SIZE);
-    setPuzzle(next);
-    setPath([next.numbers.indexOf(1)]);
-    setSolved(false);
-    setIsBest(false);
-    setElapsed(0);
-    startRef.current = performance.now();
-    setHintCell(null);
-    setHintMsg('');
-    setHintUsed(false);
-    hintUsedRef.current = false;
-    hint.reset();
-  }, [hint]);
-
-  const clearPath = useCallback(() => {
-    if (solvedRef.current) return;
-    setPath([puzzle.numbers.indexOf(1)]);
-  }, [puzzle]);
-
   // Reveal the next correct cell, and explain why. The hint stays until the path
-  // reaches that cell (see extendTo) or the player dismisses it.
+  // gets to that cell (see showPath) or the player dismisses it.
   const useHint = useCallback(() => {
     if (!hint.ready || solvedRef.current) return;
     const suggestion = zipHint(pathRef.current, puzzle);
     if (!suggestion) return;
 
     setHintCell(suggestion.cell);
+    setHintBack(suggestion.back);
     setHintMsg(suggestion.reason);
-    setHintUsed(true);
-    hintUsedRef.current = true;
+    markHint();
     hint.use();
-  }, [hint, puzzle]);
+  }, [hint, markHint, puzzle]);
 
-  const extendTo = useCallback(
-    (cell: number) => {
-      if (solvedRef.current) return;
-      const prev = pathRef.current;
-      if (prev.length === 0) return;
-
-      const head = prev[prev.length - 1];
-      let next: number[] | null = null;
-
-      if (prev.length >= 2 && cell === prev[prev.length - 2]) {
-        next = prev.slice(0, -1); // drag back over the line to erase
-      } else if (cell !== head && !prev.includes(cell) && areAdjacent(cell, head, puzzle.size)) {
-        const value = puzzle.numbers[cell];
-        if (value !== 0) {
-          const placed = prev.reduce((n, c) => n + (puzzle.numbers[c] > 0 ? 1 : 0), 0);
-          if (value !== placed + 1) return; // numbers must be reached in order
-        }
-        next = [...prev, cell];
-      }
-      if (!next) return;
-
+  // Every path change goes through here, so hints never go stale.
+  const showPath = useCallback(
+    (next: number[]) => {
       pathRef.current = next;
       setPath(next);
+      if (hintCell === null) return;
+      const reached = hintBack ? next[next.length - 1] === hintCell : next.includes(hintCell);
+      if (reached) dismissHint();
+    },
+    [dismissHint, hintBack, hintCell],
+  );
 
-      // Reaching the suggested cell fulfils the hint - retire it.
-      if (hintCellRef.current !== null && next.includes(hintCellRef.current)) {
-        setHintCell(null);
-        setHintMsg('');
+  const newGame = useCallback(() => {
+    const next = createZipPuzzle(SIZE);
+    setPuzzle(next);
+    setPath([next.numbers.indexOf(1)]);
+    setHistory([]);
+    dismissHint();
+    hint.reset();
+    restart();
+  }, [dismissHint, hint, restart]);
+
+  const clearPath = useCallback(() => {
+    const prev = pathRef.current;
+    if (solvedRef.current || prev.length <= 1) return;
+    setHistory((h) => [...h, prev]);
+    showPath(prev.slice(0, 1));
+  }, [showPath]);
+
+  const undo = useCallback(() => {
+    if (!history.length) return;
+    showPath(history[history.length - 1]);
+    setHistory(history.slice(0, -1));
+  }, [history, showPath]);
+
+  // Move the head of the line to `cell`. Going back onto the line erases it up
+  // to there; going forward fills every cell on the straight run between, so a
+  // fast swipe (or a tap further along a row) doesn't leave the line behind.
+  const moveTo = useCallback(
+    (cell: number, dragging: boolean) => {
+      const prev = pathRef.current;
+      const head = prev[prev.length - 1];
+      if (solvedRef.current || cell === head) return;
+
+      const visitedAt = prev.indexOf(cell);
+      if (visitedAt >= 0) {
+        // Mid-drag, only a short step back counts: brushing across an older
+        // part of the line shouldn't wipe out everything after it.
+        if (!dragging || prev.length - 1 - visitedAt <= MAX_DRAG_BACK) showPath(prev.slice(0, visitedAt + 1));
+        return;
       }
+
+      const next = [...prev];
+      let reached = puzzle.numbers.filter((n, i) => n > 0 && prev.includes(i)).length;
+      for (const step of straightRun(head, cell, puzzle.size)) {
+        const value = puzzle.numbers[step];
+        const blocked = next.includes(step) || !canStep(next[next.length - 1], step, puzzle);
+        if (blocked || (value !== 0 && value !== reached + 1)) break; // numbers go in order
+        if (value !== 0) reached++;
+        next.push(step);
+      }
+      if (next.length === prev.length) return;
+      showPath(next);
+      sfx.tap();
 
       if (isSolved(next, puzzle)) {
-        const time = performance.now() - startRef.current;
-        setElapsed(time);
-        setSolved(true);
-        const prevBest = readValue<number | null>(BEST_KEY, null);
-        if (!hintUsedRef.current && (prevBest === null || time < prevBest)) {
-          writeValue(BEST_KEY, time);
-          setBest(time);
-          setIsBest(true);
-        }
+        dragStartRef.current = null;
+        finish();
       }
     },
-    [puzzle],
+    [finish, puzzle, showPath],
   );
 
   const cellFromPoint = (x: number, y: number): number | null => {
@@ -142,44 +148,48 @@ export default function ZipGame({ meta, onExit }: GameProps) {
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const cell = cellFromPoint(e.clientX, e.clientY);
     if (cell === null) return;
-    // Begin a drag from the current head (or extend a tap onto a neighbour).
+    dragStartRef.current = pathRef.current;
+    moveTo(cell, false);
+    // Once the finger is on the head of the line, keep drawing from there.
     if (cell === pathRef.current[pathRef.current.length - 1]) {
-      drawingRef.current = true;
       gridRef.current?.setPointerCapture(e.pointerId);
     } else {
-      extendTo(cell);
+      endDrawing();
     }
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!drawingRef.current) return;
+    if (!dragStartRef.current) return;
     const cell = cellFromPoint(e.clientX, e.clientY);
-    if (cell !== null) extendTo(cell);
+    if (cell !== null) moveTo(cell, true);
   };
 
+  // One undo step per drag, not one per cell.
   const endDrawing = () => {
-    drawingRef.current = false;
+    const before = dragStartRef.current;
+    dragStartRef.current = null;
+    if (before && before !== pathRef.current) setHistory((h) => [...h, before]);
   };
 
-  const { size, numbers } = puzzle;
+  // Pointer taps are handled above; this is for Enter and Space on a cell.
+  const onKeyActivate = (cell: number) => {
+    dragStartRef.current = pathRef.current;
+    moveTo(cell, false);
+    endDrawing();
+  };
+
+  const { size, numbers, walls } = puzzle;
   const points = path.map((i) => `${(i % size) + 0.5},${Math.floor(i / size) + 0.5}`).join(' ');
   const headCell = path[path.length - 1];
   const filled = path.length;
 
   return (
     <div className="zip" data-game={meta.id}>
-      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={elapsed} onExit={onExit} />
+      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={run.elapsedMs} onExit={onExit} />
 
       <main className="zip__body container">
         {solved ? (
-          <PuzzleResult
-            elapsedMs={elapsed}
-            bestMs={best}
-            isBest={isBest}
-            hintUsed={hintUsed}
-            onNew={newGame}
-            onExit={onExit}
-          />
+          <PuzzleResult run={run} onNew={newGame} onExit={onExit} />
         ) : (
           <>
             <p className="zip__hint">
@@ -189,48 +199,73 @@ export default function ZipGame({ meta, onExit }: GameProps) {
               </span>
             </p>
 
-            <div
-              className="zip__grid"
-              ref={gridRef}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={endDrawing}
-              onPointerCancel={endDrawing}
-            >
-              <svg className="zip__lines" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-                {path.length > 1 && (
-                  <polyline
-                    points={points}
-                    fill="none"
-                    stroke="var(--accent)"
-                    strokeWidth="0.34"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.85"
+            <div className="zip__tray">
+              <div
+                className="zip__grid"
+                ref={gridRef}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={endDrawing}
+                onPointerCancel={endDrawing}
+              >
+                <svg className="zip__lines" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+                  {path.length > 1 && (
+                    <>
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth="0.38"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        opacity="0.32"
+                      />
+                      <polyline
+                        points={points}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth="0.16"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeDasharray="0.18 0.22"
+                      />
+                    </>
+                  )}
+                  <circle
+                    cx={(headCell % size) + 0.5}
+                    cy={Math.floor(headCell / size) + 0.5}
+                    r="0.21"
+                    fill="var(--accent)"
+                    stroke="#FFFFFF"
+                    strokeWidth="0.06"
                   />
-                )}
-                <circle
-                  cx={(headCell % size) + 0.5}
-                  cy={Math.floor(headCell / size) + 0.5}
-                  r="0.2"
-                  fill="var(--accent)"
-                />
-              </svg>
+                  {walls.map(([a, b]) => {
+                    const x = b % size;
+                    const y = Math.floor(b / size);
+                    // The wall sits on the edge `b` shares with `a`: its left or its top.
+                    return b === a + 1 ? (
+                      <line key={`${a}-${b}`} className="zip__wall" x1={x} y1={y} x2={x} y2={y + 1} />
+                    ) : (
+                      <line key={`${a}-${b}`} className="zip__wall" x1={x} y1={y} x2={x + 1} y2={y} />
+                    );
+                  })}
+                </svg>
 
-              {numbers.map((value, i) => {
-                const visited = path.includes(i);
-                return (
-                  <button
-                    key={i}
-                    className={`zip__cell${visited ? ' is-filled' : ''}${hintCell === i ? ' is-hint' : ''}`}
-                    data-cell={i}
-                    onClick={() => extendTo(i)}
-                    aria-label={value ? `Cell ${i + 1}, number ${value}` : `Cell ${i + 1}`}
-                  >
-                    {value > 0 && <span className="zip__num">{value}</span>}
-                  </button>
-                );
-              })}
+                {numbers.map((value, i) => {
+                  const visited = path.includes(i);
+                  return (
+                    <button
+                      key={i}
+                      className={`zip__cell${visited ? ' is-filled' : ''}${hintCell === i ? ' is-hint' : ''}`}
+                      data-cell={i}
+                      onClick={(e) => e.detail === 0 && onKeyActivate(i)}
+                      aria-label={value ? `Cell ${i + 1}, number ${value}` : `Cell ${i + 1}`}
+                    >
+                      {value > 0 && <span className={`zip__num${value === 1 ? ' is-start' : ''}`}>{value}</span>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <HintBanner message={hintMsg} onDismiss={dismissHint} />
@@ -242,6 +277,9 @@ export default function ZipGame({ meta, onExit }: GameProps) {
                 progress={hint.progress}
                 onUse={useHint}
               />
+              <Button variant="subtle" onClick={undo} disabled={history.length === 0}>
+                Undo
+              </Button>
               <Button variant="subtle" onClick={clearPath}>
                 <RefreshIcon />
                 Clear

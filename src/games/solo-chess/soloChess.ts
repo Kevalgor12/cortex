@@ -4,11 +4,12 @@
 // Puzzles are generated backwards from the lone survivor: repeatedly "un-move"
 // a piece to an empty square along a clear path and drop the captured piece
 // where it stood. Requiring a clear path each step guarantees the forward
-// solution is legal, so every board is solvable by construction.
+// solution is legal, so every board is solvable by construction. Of a handful of
+// candidates we keep the one that careless play is least likely to win.
 
 export type PieceType = 'queen' | 'rook' | 'bishop' | 'knight';
 
-export interface Piece {
+interface Piece {
   type: PieceType;
   /** Moves used so far (max 2). */
   moves: number;
@@ -16,7 +17,7 @@ export interface Piece {
 
 export type Board = (Piece | null)[];
 
-export interface SoloChessPuzzle {
+interface SoloChessPuzzle {
   size: number;
   board: Board;
 }
@@ -129,7 +130,7 @@ function reachableEmpty(board: Board, from: number, type: PieceType, size: numbe
   return out;
 }
 
-export function createSoloChessPuzzle(size = 6, pieceCount = 7): SoloChessPuzzle {
+function buildBoard(size: number, pieceCount: number): SoloChessPuzzle {
   const minPieces = Math.min(pieceCount, 5);
 
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -168,9 +169,45 @@ export function createSoloChessPuzzle(size = 6, pieceCount = 7): SoloChessPuzzle
   return { size, board };
 }
 
+export function applyCapture(board: Board, from: number, to: number): Board {
+  const next = board.slice();
+  const piece = board[from]!;
+  next[to] = { type: piece.type, moves: piece.moves + 1 };
+  next[from] = null;
+  return next;
+}
+
+function legalCaptures(board: Board, size: number): Array<[number, number]> {
+  return occupied(board)
+    .filter((from) => board[from]!.moves < 2)
+    .flatMap((from) => captureTargets(board, from, size).map((to): [number, number] => [from, to]));
+}
+
+const CANDIDATES = 8;
+const PLAYOUTS = 40;
+
+// How often random captures happen to clear the board, 0..1.
+function luckyWinRate({ board, size }: SoloChessPuzzle): number {
+  let wins = 0;
+  for (let i = 0; i < PLAYOUTS; i++) {
+    let b = board;
+    for (let moves = legalCaptures(b, size); moves.length; moves = legalCaptures(b, size)) {
+      const [from, to] = moves[randInt(moves.length)];
+      b = applyCapture(b, from, to);
+    }
+    if (countPieces(b) === 1) wins++;
+  }
+  return wins / PLAYOUTS;
+}
+
+export function createSoloChessPuzzle(size = 6, pieceCount = 7): SoloChessPuzzle {
+  return Array.from({ length: CANDIDATES }, () => buildBoard(size, pieceCount))
+    .map((puzzle) => ({ puzzle, luck: luckyWinRate(puzzle) }))
+    .reduce((a, b) => (b.luck < a.luck ? b : a)).puzzle;
+}
+
 // Forward search that checks whether a board can still be reduced to one piece.
 function isSolvable(board: Board, size: number): boolean {
-  const start = board.map((p) => (p ? { ...p } : null));
   const seen = new Set<string>();
   const key = (b: Board) => b.map((p) => (p ? p.type[0] + p.moves : '.')).join('');
 
@@ -179,19 +216,10 @@ function isSolvable(board: Board, size: number): boolean {
     const k = key(b);
     if (seen.has(k)) return false;
     seen.add(k);
-    for (const from of occupied(b)) {
-      if (b[from]!.moves >= 2) continue;
-      for (const to of captureTargets(b, from, size)) {
-        const nb = b.slice();
-        nb[to] = { type: b[from]!.type, moves: b[from]!.moves + 1 };
-        nb[from] = null;
-        if (dfs(nb, count - 1)) return true;
-      }
-    }
-    return false;
+    return legalCaptures(b, size).some(([from, to]) => dfs(applyCapture(b, from, to), count - 1));
   };
 
-  return dfs(start, occupied(start).length);
+  return dfs(board, countPieces(board));
 }
 
 export function countPieces(board: Board): number {
@@ -200,15 +228,8 @@ export function countPieces(board: Board): number {
 
 // Is any legal capture available? (Used to detect a stuck board.)
 export function hasAnyMove(board: Board, size: number): boolean {
-  return occupied(board).some((from) => board[from]!.moves < 2 && captureTargets(board, from, size).length > 0);
+  return legalCaptures(board, size).length > 0;
 }
-
-const PIECE_NAME: Record<PieceType, string> = {
-  queen: 'queen',
-  rook: 'rook',
-  bishop: 'bishop',
-  knight: 'knight',
-};
 
 interface SoloHint {
   from: number;
@@ -217,28 +238,21 @@ interface SoloHint {
 }
 
 // Suggest a capture that keeps the board solvable, and explain why it's the
-// move to make now.
+// move to make now. Null means an earlier capture already spoiled the board.
 export function soloHint(board: Board, size: number): SoloHint | null {
-  for (let from = 0; from < board.length; from++) {
-    const piece = board[from];
-    if (!piece || piece.moves >= 2) continue;
+  const captures = legalCaptures(board, size);
+  const good = captures.find(([from, to]) => isSolvable(applyCapture(board, from, to), size));
+  if (!good) return null;
 
-    for (const to of captureTargets(board, from, size)) {
-      const next = board.map((p) => (p ? { ...p } : null));
-      next[to] = { type: piece.type, moves: piece.moves + 1 };
-      next[from] = null;
-      if (!isSolvable(next, size)) continue;
-
-      // Is this the only piece that can take the target?
-      const otherCapturers = occupied(board).some(
-        (f) => f !== from && board[f]!.moves < 2 && captureTargets(board, f, size).includes(to),
-      );
-      const targetName = PIECE_NAME[board[to]!.type];
-      const reason = otherCapturers
-        ? `Take the ${targetName} with this ${PIECE_NAME[piece.type]} - it keeps every remaining piece within reach.`
-        : `Only this ${PIECE_NAME[piece.type]} can take the ${targetName}, so capture it now before it's stranded.`;
-      return { from, to, reason };
-    }
-  }
-  return null;
+  const [from, to] = good;
+  const mover = board[from]!.type;
+  const target = board[to]!.type;
+  const contested = captures.some(([f, t]) => f !== from && t === to);
+  return {
+    from,
+    to,
+    reason: contested
+      ? `Take the ${target} with this ${mover} - it keeps every remaining piece within reach.`
+      : `Right now only this ${mover} can take the ${target}, and the rest can still be cleared afterwards.`,
+  };
 }

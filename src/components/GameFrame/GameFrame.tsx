@@ -1,4 +1,5 @@
 import type { Achievement } from '../../data/achievements';
+import type { RoundGain } from '../../engine/scoring';
 import type { GameStatus } from '../../engine/useGameSession';
 import type { GameMeta } from '../../types/game';
 import type { ReactNode } from 'react';
@@ -6,7 +7,8 @@ import type { ReactNode } from 'react';
 import GameOver from '../../screens/GameOver/GameOver';
 import Button from '../Button/Button';
 import GameHud from '../GameHud/GameHud';
-import { ArrowLeftIcon } from '../icons';
+import { ArrowLeftIcon, ArrowRightIcon } from '../icons';
+import SoundToggle from '../SoundToggle/SoundToggle';
 import TimerBar from '../TimerBar/TimerBar';
 import './GameFrame.scss';
 
@@ -17,8 +19,11 @@ interface GameFrameProps {
   streak: number;
   lives: number;
   maxLives: number;
+  level: number;
+  gain: RoundGain | null;
   bestStreak: number;
   highScore: number;
+  previousBest: number;
   isNewHighScore: boolean;
   unlocked: Achievement[];
   timerProgress: number;
@@ -29,9 +34,9 @@ interface GameFrameProps {
 }
 
 /**
- * The shared chrome for every mini-game: top bar, HUD + timer while playing,
- * the pre-game "ready" card, and the game-over screen. Each game supplies only
- * its round content via `children`.
+ * Shared editorial ceramic chrome for arcade/timed games: top masthead bar,
+ * recessed HUD + timer while playing, vintage ticket ready card, and stamped
+ * game-over voucher.
  */
 export default function GameFrame({
   meta,
@@ -40,8 +45,11 @@ export default function GameFrame({
   streak,
   lives,
   maxLives,
+  level,
+  gain,
   bestStreak,
   highScore,
+  previousBest,
   isNewHighScore,
   unlocked,
   timerProgress,
@@ -59,15 +67,26 @@ export default function GameFrame({
           <ArrowLeftIcon />
         </button>
         <div className="game-frame__title">
-          <Icon className="game-frame__title-icon" />
-          {meta.name}
+          <span className="game-frame__title-badge">
+            <Icon className="game-frame__title-icon" />
+          </span>
+          <span className="game-frame__title-text">{meta.name}</span>
         </div>
         <span className="game-frame__skill">{meta.skill}</span>
+        <SoundToggle />
       </header>
 
       {status === 'playing' && (
         <div className="game-frame__status container">
-          <GameHud score={score} streak={streak} lives={lives} maxLives={maxLives} />
+          <GameHud
+            score={score}
+            highScore={highScore}
+            level={level}
+            streak={streak}
+            lives={lives}
+            maxLives={maxLives}
+            gain={gain}
+          />
           <TimerBar progress={timerProgress} />
         </div>
       )}
@@ -75,6 +94,7 @@ export default function GameFrame({
       <main className="game-frame__body container">
         {status === 'ready' && (
           <div className="game-frame__ready">
+            <span className="game-frame__ready-stamp">{meta.skill.toUpperCase()}</span>
             <div className="game-frame__ready-icon">
               <Icon />
             </div>
@@ -82,13 +102,17 @@ export default function GameFrame({
             <p className="game-frame__ready-desc">{meta.description}</p>
 
             <ul className="game-frame__howto">
-              {meta.howTo.map((line) => (
-                <li key={line}>{line}</li>
+              {meta.howTo.map((line, idx) => (
+                <li key={line}>
+                  <span className="game-frame__howto-num">{idx + 1}</span>
+                  <span>{line}</span>
+                </li>
               ))}
             </ul>
 
             <Button variant="primary" size="lg" block onClick={onStart}>
-              Start
+              <span>Start Game</span>
+              <ArrowRightIcon />
             </Button>
           </div>
         )}
@@ -100,6 +124,7 @@ export default function GameFrame({
             score={score}
             bestStreak={bestStreak}
             highScore={highScore}
+            previousBest={previousBest}
             isNewHighScore={isNewHighScore}
             unlocked={unlocked}
             onReplay={onReplay}

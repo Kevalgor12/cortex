@@ -1,0 +1,425 @@
+// Soft-neumorphic recessed game tray inside each Warm Bento card.
+.mini-tray {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 162px;
+  padding: 14px;
+  border-radius: 20px;
+  background: rgba(239, 234, 225, 0.85);
+  box-shadow: var(--tray-shadow);
+  border: 1px solid rgba(28, 25, 23, 0.04);
+  overflow: hidden;
+}
+
+// 01 / QUEENS
+.mb-queens {
+  display: grid;
+  grid-template: repeat(6, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+  gap: 2.5px;
+  width: 130px;
+  height: 130px;
+  padding: 4px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 4px 10px -4px rgba(28, 25, 23, 0.12);
+
+  &__cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    background: var(--region);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
+  }
+
+  &__crown {
+    width: 82%;
+    height: 82%;
+    filter: drop-shadow(0 1px 1px rgba(28, 25, 23, 0.18));
+  }
+
+  &__dot {
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 50%;
+    background: rgba(28, 25, 23, 0.3);
+  }
+}
+
+// 02 / TANGO
+.mb-tango {
+  position: relative;
+  display: grid;
+  grid-template: repeat(6, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+  gap: 2px;
+  width: 130px;
+  height: 130px;
+  padding: 4px;
+  border-radius: 13px;
+  background: #E9E2D5;
+  box-shadow: inset 0 2px 4px rgba(28, 25, 23, 0.06);
+
+  &__cell {
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    background: #FFFFFF;
+    box-shadow: 0 1.5px 0 rgba(28, 25, 23, 0.08);
+  }
+
+  &__sun,
+  &__moon {
+    width: 72%;
+    height: 72%;
+  }
+
+  &__clue {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 13px;
+    height: 13px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    background: #FFFFFF;
+    color: var(--ochre-lip);
+    font-family: var(--font-display);
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 1.5px 0 #DDD7CD, 0 2px 4px rgba(28, 25, 23, 0.14);
+  }
+}
+
+// 03 / ZIP
+.mb-zip {
+  position: relative;
+  display: grid;
+  grid-template: repeat(6, minmax(0, 1fr)) / repeat(6, minmax(0, 1fr));
+  width: 130px;
+  height: 130px;
+  border-radius: 13px;
+  background: #FFFFFF;
+  box-shadow: 0 4px 10px -4px rgba(28, 25, 23, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  overflow: hidden;
+
+  &__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  &__cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border-right: 1px solid rgba(28, 25, 23, 0.06);
+    border-bottom: 1px solid rgba(28, 25, 23, 0.06);
+
+    &.is-on {
+      background: rgba(224, 90, 71, 0.09);
+    }
+  }
+
+  &__disc {
+    position: relative;
+    z-index: 2;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 8px;
+    font-weight: 800;
+    line-height: 1;
+    box-shadow: 0 2px 0 #D8D1C5, 0 2px 4px rgba(28, 25, 23, 0.12);
+
+    &.is-start {
+      background: var(--terracotta);
+      color: #FFFFFF;
+      box-shadow: 0 2px 0 var(--terracotta-lip);
+    }
+  }
+}
+
+// 04 / QUICK MATH
+.mb-math {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  max-width: 214px;
+
+  &__eq {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 15px;
+    background: #FFFFFF;
+    box-shadow:
+      0 4px 0 #D9D3C9,
+      0 8px 14px -5px rgba(28, 25, 23, 0.12),
+      inset 0 2px 2px rgba(255, 255, 255, 0.9);
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  &__op {
+    color: var(--cobalt);
+  }
+
+  &__q {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: var(--cobalt-tint);
+    color: var(--cobalt);
+    font-size: 1.02rem;
+  }
+
+  &__opts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  &__btn {
+    display: grid;
+    place-items: center;
+    padding: 8px 0;
+    border-radius: 11px;
+    background: #FFFFFF;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 0.9rem;
+    font-weight: 800;
+    box-shadow:
+      0 3.5px 0 #D9D3C9,
+      0 6px 10px -4px rgba(28, 25, 23, 0.1),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+
+    &.is-hi {
+      background: var(--cobalt);
+      color: #FFFFFF;
+      box-shadow:
+        0 3.5px 0 var(--cobalt-lip),
+        0 6px 12px -4px rgba(49, 85, 128, 0.28),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
+    }
+  }
+}
+
+// 05 / VISUAL MEMORY
+.mb-memory {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 122px;
+  height: 122px;
+
+  &__tile {
+    border-radius: 10px;
+    background: #FFFFFF;
+    box-shadow:
+      0 3px 0 #D8D1C5,
+      0 5px 10px -4px rgba(28, 25, 23, 0.1),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+
+    &.is-lit {
+      background: var(--cobalt);
+      box-shadow:
+        0 3px 0 var(--cobalt-lip),
+        0 6px 12px -4px rgba(70, 115, 168, 0.35),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.42);
+    }
+  }
+}
+
+// 06 / SOLO CHESS
+.mb-chess {
+  display: grid;
+  grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr));
+  width: 130px;
+  height: 130px;
+  border-radius: 13px;
+  overflow: hidden;
+  box-shadow: 0 4px 10px -4px rgba(28, 25, 23, 0.16);
+
+  &__sq {
+    display: grid;
+    place-items: center;
+    background: #FAF8F4;
+
+    &.is-dark {
+      background: #8AA3BE;
+    }
+  }
+
+  &__piece {
+    font-size: 16px;
+    line-height: 1;
+    color: #FFFFFF;
+    filter: drop-shadow(0 1.5px 1px rgba(28, 25, 23, 0.38));
+  }
+}
+
+// 07 / PATTERN RECOGNITION
+.mb-pattern {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  &__tile {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    padding: 8px;
+    border-radius: 14px;
+    background: #FFFFFF;
+    box-shadow:
+      0 3.5px 0 #D8D1C5,
+      0 6px 10px -4px rgba(28, 25, 23, 0.1),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    &.is-q {
+      background: var(--plum-tint);
+      color: var(--plum);
+      box-shadow: inset 0 2px 5px rgba(94, 66, 120, 0.12);
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 800;
+    }
+  }
+}
+
+// 08 / LOGIC CHALLENGE
+.mb-logic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  max-width: 224px;
+
+  &__seq {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  &__card {
+    display: grid;
+    place-items: center;
+    min-width: 35px;
+    height: 38px;
+    padding: 0 5px;
+    border-radius: 11px;
+    background: #FFFFFF;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--ink);
+    box-shadow:
+      0 3px 0 #D9D3C9,
+      0 5px 8px -4px rgba(28, 25, 23, 0.1),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+
+    &.is-q {
+      background: var(--rose-tint);
+      color: var(--rose);
+      box-shadow: inset 0 2px 4px rgba(158, 65, 84, 0.14);
+    }
+  }
+
+  &__opts {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    width: 100%;
+  }
+
+  &__opt {
+    display: grid;
+    place-items: center;
+    padding: 7px 0;
+    border-radius: 10px;
+    background: #FFFFFF;
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--ink);
+    box-shadow:
+      0 3px 0 #D9D3C9,
+      0 5px 8px -4px rgba(28, 25, 23, 0.08),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
+
+    &.is-hi {
+      background: var(--rose);
+      color: #FFFFFF;
+      box-shadow:
+        0 3px 0 var(--rose-lip),
+        0 6px 10px -4px rgba(158, 65, 84, 0.25),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.45);
+    }
+  }
+}
+
+// 09 / ODD ONE OUT
+.mb-odd {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 122px;
+  height: 122px;
+
+  &__tile {
+    border-radius: 10px;
+    background: #5EA582;
+    box-shadow:
+      0 3px 0 #3E7D5E,
+      0 5px 10px -4px rgba(44, 107, 78, 0.24),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.35);
+
+    &.is-odd {
+      background: #3B7859;
+      box-shadow:
+        0 3px 0 #26543D,
+        0 5px 10px -4px rgba(38, 84, 61, 0.28),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.28);
+    }
+  }
+}
+
+.mb-tango__clue {
+  &--a { left: 16.66%; top: 8.33%; }
+  &--b { left: 66.66%; top: 41.66%; }
+  &--c { left: 41.66%; top: 66.66%; }
+}
+
+.mb-turn-90 { transform: rotate(90deg); }
+.mb-turn-180 { transform: rotate(180deg); }

@@ -1,7 +1,5 @@
 import type { ComponentType } from 'react';
 
-// The full roster is declared up front so the home screen can advertise the
-// roadmap. Only games with `available: true` (and a `component`) are playable.
 export type GameId =
   | 'pattern-recognition'
   | 'quick-math'
@@ -23,8 +21,7 @@ export interface GameMeta {
   icon: ComponentType<{ className?: string }>;
   /** Short bullet list rendered on the pre-game "ready" screen. */
   howTo: string[];
-  available: boolean;
-  component?: ComponentType<GameProps>;
+  component: ComponentType<GameProps>;
 }
 
 export interface GameProps {

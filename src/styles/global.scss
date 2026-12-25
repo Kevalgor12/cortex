@@ -1,44 +1,5 @@
 @use './animations';
 
-:root {
-  // Surfaces
-  --bg: #0b0d12;
-  --bg-2: #0e1118;
-  --surface: #161a23;
-  --surface-2: #1c212d;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-
-  // Text
-  --text: #f3f5fb;
-  --text-muted: #9aa4b6;
-  // Lightened to clear 4.5:1 on the dark surfaces (was #626d82 ~3.1:1).
-  --text-faint: #858fa2;
-
-  // Accents
-  --primary: #6366f1;
-  --primary-bright: #818cf8;
-  --primary-soft: rgba(99, 102, 241, 0.16);
-  --primary-ink: #ffffff;
-  --success: #22c55e;
-  --success-soft: rgba(34, 197, 94, 0.16);
-  --danger: #ef4444;
-  --danger-soft: rgba(239, 68, 68, 0.16);
-  --warning: #f59e0b;
-
-  // Radii
-  --radius-sm: 10px;
-  --radius: 16px;
-  --radius-lg: 24px;
-
-  // Elevation
-  --shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 12px 44px rgba(99, 102, 241, 0.28);
-
-  // Layout
-  --maxw: 660px;
-}
-
 * {
   box-sizing: border-box;
 }
@@ -47,25 +8,24 @@ html,
 body {
   margin: 0;
   padding: 0;
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
-  background: var(--bg);
+  background-color: var(--bg);
   color: var(--text);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  // Ambient depth so the page never feels flat.
-  background-image:
-    radial-gradient(60% 50% at 15% -5%, rgba(99, 102, 241, 0.14), transparent 60%),
-    radial-gradient(50% 40% at 100% 0%, rgba(56, 189, 248, 0.1), transparent 55%);
-  background-attachment: fixed;
-  // Never allow a stray wide element to scroll the page sideways.
   overflow-x: hidden;
+  /* Warm Alabaster canvas with subtle ~2% SVG noise grain texture */
+  background-image:
+    radial-gradient(60% 45% at 12% 0%, rgba(253, 241, 238, 0.72), transparent 65%),
+    radial-gradient(50% 40% at 92% 4%, rgba(238, 246, 242, 0.65), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23grain)' opacity='0.022'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 200px 200px;
 }
 
 #root {
@@ -74,47 +34,86 @@ body {
 
 button {
   font-family: inherit;
+  color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--primary) 40%, transparent);
-  color: var(--text);
+  background: var(--ochre-soft);
+  color: var(--ink);
 }
 
-// Subtle themed scrollbar (WebKit/Blink).
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
 ::-webkit-scrollbar-thumb {
-  background: var(--surface-2);
+  background: #D8D1C5;
   border-radius: 999px;
-  border: 2px solid var(--bg);
+  border: 2.5px solid var(--bg);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-strong);
+  background: #BEB5A7;
 }
 
-// Per-game accent theming. A `data-game` attribute on the game root (and on the
-// home cards / stat rows) selects the colour, so no accent needs an inline style.
-$game-accents: (
-  'pattern-recognition': #818cf8,
-  'quick-math': #22c55e,
-  'visual-memory': #38bdf8,
-  'logic': #f59e0b,
-  'odd-one-out': #f472b6,
-  'zip': #f97316,
-  'queens': #a855f7,
-  'tango': #f43f5e,
-  'solo-chess': #22d3ee,
-);
-
-@each $id, $color in $game-accents {
-  [data-game='#{$id}'] {
-    --accent: #{$color};
-  }
+/* Per-game muted editorial accent palette (Accent / Dark Lip / Soft Tint) */
+[data-game='queens'] {
+  --accent: var(--sage);
+  --accent-lip: var(--sage-lip);
+  --accent-tint: var(--sage-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='tango'] {
+  --accent: var(--ochre);
+  --accent-lip: var(--ochre-lip);
+  --accent-tint: var(--ochre-tint);
+  --accent-ink: #1C1917;
+}
+[data-game='zip'] {
+  --accent: var(--terracotta);
+  --accent-lip: var(--terracotta-lip);
+  --accent-tint: var(--terracotta-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='quick-math'] {
+  --accent: var(--cobalt);
+  --accent-lip: var(--cobalt-lip);
+  --accent-tint: var(--cobalt-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='visual-memory'] {
+  --accent: var(--plum);
+  --accent-lip: var(--plum-lip);
+  --accent-tint: var(--plum-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='solo-chess'] {
+  --accent: var(--cobalt);
+  --accent-lip: var(--cobalt-lip);
+  --accent-tint: var(--cobalt-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='pattern-recognition'] {
+  --accent: var(--plum);
+  --accent-lip: var(--plum-lip);
+  --accent-tint: var(--plum-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='logic'] {
+  --accent: var(--rose);
+  --accent-lip: var(--rose-lip);
+  --accent-tint: var(--rose-tint);
+  --accent-ink: #FFFFFF;
+}
+[data-game='odd-one-out'] {
+  --accent: var(--rose);
+  --accent-lip: var(--rose-lip);
+  --accent-tint: var(--rose-tint);
+  --accent-ink: #FFFFFF;
 }
 
 h1,
@@ -124,7 +123,16 @@ p {
   margin: 0;
 }
 
-// Respect users who prefer reduced motion.
+button:focus-visible,
+a:focus-visible {
+  outline: 2.5px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -140,17 +148,17 @@ p {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  // Consistent breathing room around every screen so content never hugs the
-  // viewport edges. Scales with the screen and respects notches / home bar.
-  padding-top: max(clamp(20px, 4vh, 48px), env(safe-area-inset-top));
-  padding-bottom: calc(clamp(24px, 4.5vh, 52px) + env(safe-area-inset-bottom));
+  padding-top: max(clamp(16px, 3vh, 28px), env(safe-area-inset-top));
+  padding-bottom: calc(clamp(28px, 5vh, 52px) + env(safe-area-inset-bottom));
 }
 
 .container {
   width: 100%;
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: 0 max(20px, env(safe-area-inset-left)) 0 max(20px, env(safe-area-inset-right));
+  // Sides only, so it never wipes out vertical padding set by the element itself.
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
 }
 
 @media (max-width: 380px) {

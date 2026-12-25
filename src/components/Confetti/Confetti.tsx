@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import './Confetti.scss';
 
-const COLORS = ['#818cf8', '#f472b6', '#34d399', '#fbbf24', '#38bdf8', '#a78bfa'];
+const COLORS = ['#E05A47', '#3D8B68', '#D99B26', '#4673A8', '#7E5E9B', '#C85C72'];
 
 interface Particle {
   x: number;
@@ -14,17 +14,15 @@ interface Particle {
   vrot: number;
 }
 
-interface ConfettiProps {
-  count?: number;
-  durationMs?: number;
-}
+const COUNT = 140;
+const DURATION_MS = 2600;
 
 /**
  * A self-contained canvas confetti burst - no dependencies. Particles rain
  * from the top with gravity and rotation, then fade out. Mount it to fire it;
  * it cleans itself up on unmount. Skips entirely under reduced-motion.
  */
-export default function Confetti({ count = 140, durationMs = 2600 }: ConfettiProps) {
+export default function Confetti() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -46,7 +44,7 @@ export default function Confetti({ count = 140, durationMs = 2600 }: ConfettiPro
     };
     resize();
 
-    const particles: Particle[] = Array.from({ length: count }, () => ({
+    const particles: Particle[] = Array.from({ length: COUNT }, () => ({
       x: Math.random() * width,
       y: -Math.random() * height * 0.5 - 10,
       vx: (Math.random() - 0.5) * 2.4,
@@ -63,7 +61,7 @@ export default function Confetti({ count = 140, durationMs = 2600 }: ConfettiPro
     const tick = (ts: number) => {
       if (startTs === null) startTs = ts;
       const elapsed = ts - startTs;
-      const fade = Math.max(0, 1 - Math.max(0, elapsed - (durationMs - 700)) / 700);
+      const fade = Math.max(0, 1 - Math.max(0, elapsed - (DURATION_MS - 700)) / 700);
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -85,7 +83,7 @@ export default function Confetti({ count = 140, durationMs = 2600 }: ConfettiPro
       }
       ctx.restore();
 
-      if (elapsed < durationMs) raf = requestAnimationFrame(tick);
+      if (elapsed < DURATION_MS) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     window.addEventListener('resize', resize);
@@ -94,7 +92,7 @@ export default function Confetti({ count = 140, durationMs = 2600 }: ConfettiPro
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
-  }, [count, durationMs]);
+  }, []);
 
   return <canvas ref={canvasRef} className="confetti" aria-hidden="true" />;
 }

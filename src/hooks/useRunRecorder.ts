@@ -5,8 +5,8 @@ import type { SessionState } from '../engine/useGameSession';
 import type { GameId } from '../types/game';
 
 import { syncAchievements } from '../lib/achievements';
+import { sfx } from '../lib/feedback';
 import { getGameStat, recordRun } from '../lib/stats';
-
 
 /**
  * Watches a game's session and, the moment a run ends, folds the result into
@@ -16,6 +16,7 @@ import { getGameStat, recordRun } from '../lib/stats';
  */
 export function useRunRecorder(gameId: GameId, state: SessionState) {
   const [highScore, setHighScore] = useState(() => getGameStat(gameId).bestScore);
+  const [previousBest, setPreviousBest] = useState(highScore);
   const [isNewHighScore, setIsNewHighScore] = useState(false);
   const [unlocked, setUnlocked] = useState<Achievement[]>([]);
 
@@ -39,10 +40,26 @@ export function useRunRecorder(gameId: GameId, state: SessionState) {
         rounds: run.round,
       });
       setUnlocked(syncAchievements(stats));
+      setPreviousBest(prevBest);
       setIsNewHighScore(run.score > prevBest);
       setHighScore(stats[gameId]?.bestScore ?? run.score);
+      if (run.score > prevBest) sfx.win();
+      else sfx.over();
     }
   }, [state.status, gameId]);
 
-  return { highScore, isNewHighScore, unlocked };
+  // Leaving mid-run still banks the score, so backing out never loses a record.
+  useEffect(
+    () => () => {
+      const run = stateRef.current;
+      if (run.status !== 'playing' || run.score === 0 || recordedRef.current) return;
+      recordedRef.current = true;
+      syncAchievements(
+        recordRun(gameId, { score: run.score, bestStreak: run.bestStreak, rounds: run.round }),
+      );
+    },
+    [gameId],
+  );
+
+  return { highScore, previousBest, isNewHighScore, unlocked };
 }

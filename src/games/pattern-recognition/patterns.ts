@@ -1,11 +1,12 @@
 // Pattern Recognition round generator.
 //
-// Each cell has a shape, a colour and a rotation. A round picks a rule that
-// advances one or more of those properties by a fixed step per position. The
-// player sees the first few cells and must choose the next one. Difficulty
-// grows by activating more properties and using larger rotation steps.
+// Each cell has a shape, a colour and a rotation. A round picks which of those
+// change: shapes and colours cycle through two or three values, rotation turns
+// by a fixed step. The cycles are shorter than the visible sequence, so the
+// answer can always be worked out from what is on screen. Difficulty grows by
+// changing more properties at once.
 
-export type PatternShape = 'triangle' | 'arrow' | 'chevron' | 'circle' | 'square' | 'plus';
+type PatternShape = 'triangle' | 'arrow' | 'chevron' | 'circle' | 'square' | 'plus';
 
 export interface Cell {
   shape: PatternShape;
@@ -19,7 +20,7 @@ export interface PatternChallenge {
   answerIndex: number; // index of the correct option
 }
 
-export const PATTERN_COLORS = ['#818cf8', '#f472b6', '#34d399', '#fbbf24', '#38bdf8'];
+export const PATTERN_COLORS = ['#4673A8', '#E05A47', '#3D8B68', '#D99B26', '#7E5E9B'];
 
 // Shapes whose rotation is visible vs. those that look the same when rotated.
 const DIRECTIONAL: PatternShape[] = ['triangle', 'arrow', 'chevron'];
@@ -50,20 +51,33 @@ function visualKey(cell: Cell): string {
 }
 
 interface Rule {
+  /** Repeating values; a single entry means the property never changes. */
+  shapes: PatternShape[];
+  colors: number[];
   rotationStep: number;
-  colorStep: number;
-  shapeStep: number;
+}
+
+const COLOR_INDEXES = PATTERN_COLORS.map((_, i) => i);
+
+function activeCountFor(level: number): number {
+  if (level <= 1) return 1;
+  if (level === 2) return pick([1, 2]);
+  if (level <= 4) return 2;
+  return pick([2, 3]);
 }
 
 function pickRule(level: number): Rule {
-  const dims = shuffle(['rotation', 'color', 'shape']);
-  const activeCount = level <= 1 ? 1 : level === 2 ? (Math.random() < 0.5 ? 1 : 2) : 2;
-  const active = new Set(dims.slice(0, activeCount));
+  const active = new Set(shuffle(['rotation', 'color', 'shape']).slice(0, activeCountFor(level)));
+  const rotates = active.has('rotation');
+  // When rotation is part of the pattern, restrict to shapes where a turn is
+  // actually visible; otherwise any shape is fair game.
+  const shapePool = shuffle(rotates ? DIRECTIONAL : [...DIRECTIONAL, ...SYMMETRIC]);
+  const cycle = () => pick([2, 3]);
 
   return {
-    rotationStep: active.has('rotation') ? pick([90, 90, -90, 45]) : 0,
-    colorStep: active.has('color') ? 1 : 0,
-    shapeStep: active.has('shape') ? 1 : 0,
+    shapes: shapePool.slice(0, active.has('shape') ? cycle() : 1),
+    colors: shuffle(COLOR_INDEXES).slice(0, active.has('color') ? cycle() : 1),
+    rotationStep: rotates ? pick([90, -90, 45, -45]) : 0,
   };
 }
 
@@ -78,85 +92,48 @@ function shuffle<T>(arr: T[]): T[] {
 
 export function createPatternChallenge(level: number): PatternChallenge {
   const rule = pickRule(level);
-  const rotates = rule.rotationStep !== 0;
-
-  // When rotation is part of the pattern, restrict to shapes where a turn is
-  // actually visible; otherwise any shape is fair game.
-  const shapePool = rotates ? DIRECTIONAL : [...DIRECTIONAL, ...SYMMETRIC];
-  const shapeStartIndex = randInt(shapePool.length);
-  const startColor = randInt(PATTERN_COLORS.length);
-  const startRotation = rotates ? pick([0, 90, 180, 270]) : 0;
+  const startRotation = rule.rotationStep ? pick([0, 90, 180, 270]) : 0;
 
   const cellAt = (i: number): Cell => ({
-    shape: shapePool[mod(shapeStartIndex + i * rule.shapeStep, shapePool.length)],
-    colorIndex: mod(startColor + i * rule.colorStep, PATTERN_COLORS.length),
+    shape: rule.shapes[i % rule.shapes.length],
+    colorIndex: rule.colors[i % rule.colors.length],
     rotation: mod(startRotation + i * rule.rotationStep, 360),
   });
 
   const sequence = Array.from({ length: VISIBLE_CELLS }, (_, i) => cellAt(i));
   const answer = cellAt(VISIBLE_CELLS);
-
-  const options = buildOptions(answer, rule, shapePool);
+  const options = buildOptions(answer, rule);
   return { sequence, options, answerIndex: options.indexOf(answer) };
 }
 
-// Builds one correct answer plus distractors, each a plausible near-miss made
-// by nudging a single property of the answer. All options look distinct.
-function buildOptions(answer: Cell, rule: Rule, shapePool: PatternShape[]): Cell[] {
-  const options: Cell[] = [answer];
-  const seen = new Set([visualKey(answer)]);
-  let guard = 0;
+// One correct answer plus three distractors. Near misses get a changing
+// property wrong using values the player has already seen, so they can't be
+// dismissed at a glance; unseen colours and shapes only fill any gap left.
+function buildOptions(answer: Cell, rule: Rule): Cell[] {
+  const { rotationStep: step } = rule;
+  const turns = step ? [0, step, -step, step * 2].map((d) => mod(answer.rotation + d, 360)) : [answer.rotation];
 
-  while (options.length < OPTION_COUNT && guard++ < 60) {
-    const candidate = mutate(answer, rule, shapePool);
-    const key = visualKey(candidate);
-    if (!seen.has(key)) {
-      seen.add(key);
-      options.push(candidate);
+  const near: Cell[] = [];
+  for (const shape of rule.shapes) {
+    for (const colorIndex of rule.colors) {
+      for (const rotation of turns) near.push({ shape, colorIndex, rotation });
     }
   }
 
-  // Extremely unlikely fallback if the option space was too small to fill.
-  while (options.length < OPTION_COUNT) {
-    const candidate: Cell = {
-      ...answer,
-      colorIndex: mod(answer.colorIndex + options.length, PATTERN_COLORS.length),
-    };
-    if (!seen.has(visualKey(candidate))) {
-      seen.add(visualKey(candidate));
-      options.push(candidate);
-    } else {
-      break;
-    }
+  const sameKind = isDirectional(answer.shape) ? DIRECTIONAL : SYMMETRIC;
+  const far: Cell[] = [
+    ...COLOR_INDEXES.map((colorIndex) => ({ ...answer, colorIndex })),
+    ...sameKind.map((shape) => ({ ...answer, shape })),
+  ];
+
+  const options = [answer];
+  const seen = new Set([visualKey(answer)]);
+  for (const cell of [...shuffle(near), ...shuffle(far)]) {
+    if (options.length === OPTION_COUNT) break;
+    if (seen.has(visualKey(cell))) continue;
+    seen.add(visualKey(cell));
+    options.push(cell);
   }
 
   return shuffle(options);
-}
-
-function mutate(answer: Cell, rule: Rule, shapePool: PatternShape[]): Cell {
-  // Prefer nudging a property the rule actually uses so distractors feel on-topic.
-  const usable: Array<'rotation' | 'color' | 'shape'> = [];
-  if (rule.rotationStep !== 0 && isDirectional(answer.shape)) usable.push('rotation');
-  if (PATTERN_COLORS.length > 1) usable.push('color');
-  if (shapePool.length > 1) usable.push('shape');
-
-  const dim = pick(usable.length ? usable : ['color']);
-  const next: Cell = { ...answer };
-
-  switch (dim) {
-    case 'rotation':
-      next.rotation = mod(answer.rotation + pick([90, -90, 45, 180]), 360);
-      break;
-    case 'color':
-      next.colorIndex = mod(answer.colorIndex + pick([1, 2, 3, 4]), PATTERN_COLORS.length);
-      break;
-    case 'shape': {
-      const others = shapePool.filter((s) => s !== answer.shape);
-      next.shape = others.length ? pick(others) : answer.shape;
-      if (!isDirectional(next.shape)) next.rotation = 0;
-      break;
-    }
-  }
-
-  return next;
 }

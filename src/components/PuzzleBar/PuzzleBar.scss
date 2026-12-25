@@ -1,44 +1,77 @@
 .puzzle-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-bottom: 22px;
+  gap: 14px;
+  padding-bottom: 18px;
 
   &__back {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-muted);
-    transition: color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--surface-border);
+    background: #FFFFFF;
+    color: var(--ink);
+    box-shadow:
+      0 3.5px 0 var(--clay-white-lip),
+      0 8px 14px -4px rgba(28, 25, 23, 0.1),
+      var(--clay-highlight);
+    transition: transform var(--press-dur) var(--ease-press), box-shadow var(--press-dur) var(--ease-press);
 
     svg {
       width: 20px;
       height: 20px;
     }
+
     &:hover {
-      color: var(--text);
-      background: var(--surface-2);
-      transform: translateX(-2px);
+      transform: translateY(-1.5px);
+    }
+
+    &:active {
+      transform: translateY(2.5px);
+      box-shadow: 0 1px 0 var(--clay-white-lip), var(--clay-highlight);
     }
   }
 
   &__title {
-    font-weight: 700;
-    font-size: 1.05rem;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.32rem;
+    letter-spacing: -0.025em;
+    color: var(--ink);
     margin-right: auto;
+    white-space: nowrap;
   }
 
   &__timer {
-    font-weight: 700;
+    font-family: var(--font-display);
+    font-weight: 800;
     font-variant-numeric: tabular-nums;
-    color: color-mix(in srgb, var(--accent) 75%, white);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 0.95rem;
+    color: var(--ink);
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--glass-shadow);
+    padding: 7px 15px;
+    border-radius: var(--radius-pill);
+    font-size: 0.94rem;
+  }
+}
+
+// Back, title, rules, sound and timer all have to fit on a phone.
+@media (max-width: 440px) {
+  .puzzle-bar {
+    gap: 8px;
+
+    &__title {
+      font-size: 1.15rem;
+    }
+
+    &__timer {
+      padding: 7px 11px;
+    }
   }
 }

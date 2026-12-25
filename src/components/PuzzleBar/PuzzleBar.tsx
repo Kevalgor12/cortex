@@ -2,6 +2,7 @@ import { formatTime } from '../../lib/time';
 
 import { ArrowLeftIcon } from '../icons';
 import RulesButton from '../RulesButton/RulesButton';
+import SoundToggle from '../SoundToggle/SoundToggle';
 import './PuzzleBar.scss';
 
 interface PuzzleBarProps {
@@ -11,7 +12,7 @@ interface PuzzleBarProps {
   onExit: () => void;
 }
 
-// Top bar shared by the solve-based puzzles: back, title, rules, stopwatch.
+// Top bar shared by the solve-based puzzles: back, title, rules, sound, stopwatch.
 export default function PuzzleBar({ title, rules, elapsedMs, onExit }: PuzzleBarProps) {
   return (
     <header className="puzzle-bar container">
@@ -20,6 +21,7 @@ export default function PuzzleBar({ title, rules, elapsedMs, onExit }: PuzzleBar
       </button>
       <div className="puzzle-bar__title">{title}</div>
       <RulesButton title={title} rules={rules} />
+      <SoundToggle />
       <span className="puzzle-bar__timer">{formatTime(elapsedMs)}</span>
     </header>
   );

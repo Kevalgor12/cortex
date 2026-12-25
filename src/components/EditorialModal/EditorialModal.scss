@@ -1,0 +1,105 @@
+.ed-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(247, 244, 238, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: ed-modal-fade 0.18s ease-out;
+
+  &__card {
+    width: 100%;
+    max-width: 470px;
+    max-height: min(84vh, 660px);
+    overflow-y: auto;
+    border-radius: var(--radius-card);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(28, 25, 23, 0.08);
+    box-shadow:
+      0 6px 0 #DDD7CD,
+      0 24px 48px -12px rgba(28, 25, 23, 0.18),
+      var(--clay-highlight);
+    padding: 26px;
+    animation: pop-in 0.24s var(--ease-press);
+  }
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--surface-border);
+  }
+
+  &__headings {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  &__eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+  }
+
+  &__title {
+    font-family: var(--font-display);
+    font-size: 1.48rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+
+  &__close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--surface-border);
+    background: #FFFFFF;
+    color: var(--ink);
+    box-shadow:
+      0 3px 0 var(--clay-white-lip),
+      0 6px 10px -4px rgba(28, 25, 23, 0.1),
+      var(--clay-highlight);
+    transition: transform var(--press-dur) var(--ease-press), box-shadow var(--press-dur) var(--ease-press);
+
+    svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    &:hover {
+      background: var(--terracotta-tint);
+      color: var(--terracotta);
+    }
+
+    &:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 var(--clay-white-lip), var(--clay-highlight);
+    }
+  }
+
+  &__body {
+    color: var(--text-muted);
+    font-size: 0.94rem;
+    line-height: 1.5;
+  }
+}
+
+@keyframes ed-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

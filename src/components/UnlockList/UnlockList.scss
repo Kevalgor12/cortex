@@ -1,0 +1,67 @@
+// Freshly unlocked achievements, as warm ochre banners.
+.unlocks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 22px;
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 15px;
+    border-radius: var(--radius);
+    text-align: left;
+    background: var(--ochre-tint);
+    border: 1px solid rgba(217, 155, 38, 0.28);
+    box-shadow:
+      0 3.5px 0 #E5C98B,
+      var(--clay-highlight);
+    animation: badge-pop 0.45s ease-out backwards;
+
+    &:nth-child(2) { animation-delay: 0.1s; }
+    &:nth-child(3) { animation-delay: 0.2s; }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 13px;
+    color: #FFFFFF;
+    background: var(--ochre);
+    box-shadow:
+      0 3px 0 var(--ochre-lip),
+      var(--clay-highlight);
+
+    svg {
+      width: 21px;
+      height: 21px;
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  &__eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.65rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ochre-lip);
+  }
+
+  &__name {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--ink);
+  }
+}

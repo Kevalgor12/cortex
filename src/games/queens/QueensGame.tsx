@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { GameProps } from '../../types/game';
 
 import { cssVars } from '../../lib/cssVars';
-import { readValue, writeValue } from '../../lib/storage';
+import { sfx } from '../../lib/feedback';
 
-import { createQueensPuzzle, evaluateQueens, queensHint, type QueensPuzzle } from './queens';
+import { createQueensPuzzle, eliminatedBy, evaluateQueens, queensHint, type QueensPuzzle } from './queens';
 import Button from '../../components/Button/Button';
 import HintBanner from '../../components/HintBanner/HintBanner';
 import HintButton from '../../components/HintButton/HintButton';
@@ -13,63 +13,48 @@ import { CrownIcon, RefreshIcon } from '../../components/icons';
 import PuzzleBar from '../../components/PuzzleBar/PuzzleBar';
 import PuzzleResult from '../../components/PuzzleResult/PuzzleResult';
 import { useHintCooldown } from '../../hooks/useHintCooldown';
+import { usePuzzleRun } from '../../hooks/usePuzzleRun';
 import './QueensGame.scss';
 
 const SIZE = 8;
-const BEST_KEY = 'queens:best';
 
-// One distinct colour per region - soft LinkedIn-style pastels.
+// One soft pastel per colour region.
 const REGION_COLORS = [
-  '#b8a6e6', // lavender
-  '#a8d38b', // sage green
-  '#f6bd7a', // peach
-  '#9ac3ef', // sky blue
-  '#f4917e', // coral
-  '#dbe07a', // lime
-  '#c6b49a', // taupe
-  '#f2a8cd', // pink
-  '#aeb8cc', // slate
+  '#D8CFE6', // muted lavender
+  '#C4DBC2', // sage pastel
+  '#F2D2A9', // warm apricot
+  '#C3D7E8', // slate sky
+  '#EEBEB2', // soft terracotta rose
+  '#E6E1A8', // ochre lime
+  '#D7C8B6', // warm taupe
+  '#ECC7D6', // dusty rose
+  '#C9D0D9', // stone blue
 ];
 
 // Marks: 0 = empty, 1 = X note, 2 = queen.
+const crownsIn = (marks: number[]) => marks.flatMap((m, i) => (m === 2 ? [i] : []));
+
 export default function QueensGame({ meta, onExit }: GameProps) {
   const [puzzle, setPuzzle] = useState<QueensPuzzle>(() => createQueensPuzzle(SIZE));
   const [marks, setMarks] = useState<number[]>(() => new Array(puzzle.size * puzzle.size).fill(0));
   const [history, setHistory] = useState<number[][]>([]);
   const [conflicts, setConflicts] = useState<Set<number>>(new Set());
-  const [solved, setSolved] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [best, setBest] = useState<number | null>(() => readValue<number | null>(BEST_KEY, null));
-  const [isBest, setIsBest] = useState(false);
   const [hintCell, setHintCell] = useState<number | null>(null);
+  const [hintMark, setHintMark] = useState(2);
   const [hintMsg, setHintMsg] = useState('');
-  const [hintUsed, setHintUsed] = useState(false);
   const hint = useHintCooldown();
+  const { run, restart, markHint, finish } = usePuzzleRun(meta.id);
+  const { solved } = run;
 
-  // Cells auto-eliminated by the crowns already placed: their whole row, whole
-  // column, and the eight touching cells. Derived from the crowns, so removing
-  // a crown clears its dots automatically.
+  // Cells auto-eliminated by the crowns already placed: their row, column,
+  // colour region and touching cells. Derived from the crowns, so removing a
+  // crown clears its dots automatically.
   const autoX = useMemo(() => {
-    const set = new Set<number>();
-    marks.forEach((m, i) => {
-      if (m !== 2) return;
-      const r = Math.floor(i / SIZE);
-      const c = i % SIZE;
-      for (let k = 0; k < SIZE; k++) {
-        set.add(r * SIZE + k);
-        set.add(k * SIZE + c);
-      }
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const rr = r + dr;
-          const cc = c + dc;
-          if (rr >= 0 && rr < SIZE && cc >= 0 && cc < SIZE) set.add(rr * SIZE + cc);
-        }
-      }
-    });
-    marks.forEach((m, i) => m === 2 && set.delete(i));
-    return set;
-  }, [marks]);
+    const crowns = crownsIn(marks);
+    const out = eliminatedBy(crowns, puzzle);
+    crowns.forEach((i) => out.delete(i));
+    return out;
+  }, [marks, puzzle]);
 
   const marksRef = useRef(marks);
   marksRef.current = marks;
@@ -77,81 +62,62 @@ export default function QueensGame({ meta, onExit }: GameProps) {
   autoXRef.current = autoX;
   const solvedRef = useRef(false);
   solvedRef.current = solved;
-  const startRef = useRef(performance.now());
-  const hintUsedRef = useRef(false);
-  const hintCellRef = useRef<number | null>(null);
-  hintCellRef.current = hintCell;
-
-  useEffect(() => {
-    if (solved) return;
-    const id = window.setInterval(() => setElapsed(performance.now() - startRef.current), 250);
-    return () => window.clearInterval(id);
-  }, [solved, puzzle]);
 
   const dismissHint = useCallback(() => {
     setHintCell(null);
     setHintMsg('');
   }, []);
 
-  const resetBoard = useCallback((next: QueensPuzzle) => {
-    setMarks(new Array(next.size * next.size).fill(0));
-    setHistory([]);
-    setConflicts(new Set());
-    setSolved(false);
-    setIsBest(false);
-    setElapsed(0);
-    startRef.current = performance.now();
-    setHintCell(null);
-    setHintMsg('');
-    setHintUsed(false);
-    hintUsedRef.current = false;
-    hint.reset();
-  }, [hint]);
-
-  // Reveal a deducible crown and explain why it belongs there. The hint stays
-  // put until the crown is placed (see tap) or the player dismisses it.
+  // Point out the next deducible mark and explain it. The hint stays put until
+  // the player makes that mark (see showMarks) or dismisses it.
   const useHint = useCallback(() => {
     if (!hint.ready || solvedRef.current) return;
     const suggestion = queensHint(marksRef.current, puzzle);
     if (!suggestion) return;
 
     setHintCell(suggestion.cell);
+    setHintMark(suggestion.mark);
     setHintMsg(suggestion.reason);
-    setHintUsed(true);
-    hintUsedRef.current = true;
+    markHint();
     hint.use();
-  }, [hint, puzzle]);
+  }, [hint, markHint, puzzle]);
+
+  // Every board change goes through here, so clashes and hints never go stale.
+  const showMarks = useCallback(
+    (next: number[]) => {
+      marksRef.current = next;
+      setMarks(next);
+      const result = evaluateQueens(crownsIn(next), puzzle);
+      setConflicts(result.conflicts);
+      if (hintCell !== null && next[hintCell] === hintMark) dismissHint();
+      return result;
+    },
+    [dismissHint, hintCell, hintMark, puzzle],
+  );
 
   const newGame = useCallback(() => {
     const next = createQueensPuzzle(SIZE);
     setPuzzle(next);
-    resetBoard(next);
-  }, [resetBoard]);
+    setMarks(new Array(next.size * next.size).fill(0));
+    setHistory([]);
+    setConflicts(new Set());
+    dismissHint();
+    hint.reset();
+    restart();
+  }, [dismissHint, hint, restart]);
 
   const clearBoard = useCallback(() => {
-    if (solvedRef.current) return;
     const prev = marksRef.current;
-    const fresh = new Array(puzzle.size * puzzle.size).fill(0);
+    if (solvedRef.current || prev.every((m) => m === 0)) return;
     setHistory((h) => [...h, prev]);
-    marksRef.current = fresh;
-    setMarks(fresh);
-    setConflicts(new Set());
-  }, [puzzle]);
+    showMarks(prev.map(() => 0));
+  }, [showMarks]);
 
   const undo = useCallback(() => {
-    setHistory((h) => {
-      if (!h.length) return h;
-      const prev = h[h.length - 1];
-      marksRef.current = prev;
-      setMarks(prev);
-      const queens: number[] = [];
-      prev.forEach((m, i) => {
-        if (m === 2) queens.push(i);
-      });
-      setConflicts(evaluateQueens(queens, puzzle).conflicts);
-      return h.slice(0, -1);
-    });
-  }, [puzzle]);
+    if (!history.length) return;
+    showMarks(history[history.length - 1]);
+    setHistory(history.slice(0, -1));
+  }, [history, showMarks]);
 
   const tap = useCallback(
     (cell: number) => {
@@ -163,39 +129,14 @@ export default function QueensGame({ meta, onExit }: GameProps) {
       // straight to a crown (it's visually a dot already).
       next[cell] = cur === 2 ? 0 : cur === 1 ? 2 : autoXRef.current.has(cell) ? 2 : 1;
       setHistory((h) => [...h, prev]);
-      marksRef.current = next;
-      setMarks(next);
-
-      // Placing the suggested crown fulfils the hint - retire it.
-      if (hintCellRef.current === cell && next[cell] === 2) {
-        setHintCell(null);
-        setHintMsg('');
-      }
-
-      const queens: number[] = [];
-      next.forEach((m, i) => {
-        if (m === 2) queens.push(i);
-      });
-      const result = evaluateQueens(queens, puzzle);
-      setConflicts(result.conflicts);
-
-      if (result.solved) {
-        const time = performance.now() - startRef.current;
-        setElapsed(time);
-        setSolved(true);
-        const prevBest = readValue<number | null>(BEST_KEY, null);
-        if (!hintUsedRef.current && (prevBest === null || time < prevBest)) {
-          writeValue(BEST_KEY, time);
-          setBest(time);
-          setIsBest(true);
-        }
-      }
+      if (showMarks(next).solved) finish();
+      else sfx.tap();
     },
-    [puzzle],
+    [finish, showMarks],
   );
 
   const { size, regions } = puzzle;
-  const queenCount = marks.filter((m) => m === 2).length;
+  const queenCount = crownsIn(marks).length;
 
   // Thick line where a cell meets a different colour region, thin within one.
   // Only top/left are drawn per cell (each shared edge once); the outer frame
@@ -213,46 +154,43 @@ export default function QueensGame({ meta, onExit }: GameProps) {
 
   return (
     <div className="queens" data-game={meta.id}>
-      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={elapsed} onExit={onExit} />
+      <PuzzleBar title={meta.name} rules={meta.howTo} elapsedMs={run.elapsedMs} onExit={onExit} />
 
       <main className="queens__body container">
         {solved ? (
-          <PuzzleResult
-            elapsedMs={elapsed}
-            bestMs={best}
-            isBest={isBest}
-            hintUsed={hintUsed}
-            onNew={newGame}
-            onExit={onExit}
-          />
+          <PuzzleResult run={run} onNew={newGame} onExit={onExit} />
         ) : (
           <>
             <p className="queens__hint">
-              One <CrownIcon className="queens__hint-icon" /> per row, column & colour - none
-              touching.
+              <span>
+                One <CrownIcon className="queens__hint-icon" /> per row, column & colour - none
+                touching.
+              </span>
               <span className="queens__progress">
                 {queenCount}/{size}
               </span>
             </p>
 
-            <div className="queens__grid">
-              {regions.map((region, i) => {
-                const mark = marks[i];
-                const conflict = mark === 2 && conflicts.has(i);
-                const auto = mark === 0 && autoX.has(i);
-                return (
-                  <button
-                    key={i}
-                    className={`queens__cell${conflict ? ' is-conflict' : ''}${hintCell === i ? ' is-hint' : ''}`}
-                    ref={cssVars({ '--cell': REGION_COLORS[region % REGION_COLORS.length], ...regionBorder(i) })}
-                    onClick={() => tap(i)}
-                    aria-label={`Cell ${i + 1}`}
-                  >
-                    {mark === 2 && <CrownIcon className="queens__queen" />}
-                    {(mark === 1 || auto) && <span className={`queens__x${auto ? ' is-auto' : ''}`} />}
-                  </button>
-                );
-              })}
+            <div className="queens__tray">
+              <div className="queens__grid">
+                {regions.map((region, i) => {
+                  const mark = marks[i];
+                  const conflict = mark === 2 && conflicts.has(i);
+                  const auto = mark === 0 && autoX.has(i);
+                  return (
+                    <button
+                      key={i}
+                      className={`queens__cell${conflict ? ' is-conflict' : ''}${hintCell === i ? ' is-hint' : ''}`}
+                      ref={cssVars({ '--cell': REGION_COLORS[region % REGION_COLORS.length], ...regionBorder(i) })}
+                      onClick={() => tap(i)}
+                      aria-label={`Row ${Math.floor(i / size) + 1}, column ${(i % size) + 1}${mark === 2 ? ', crown' : mark === 1 || auto ? ', ruled out' : ''}`}
+                    >
+                      {mark === 2 && <CrownIcon className="queens__queen" />}
+                      {(mark === 1 || auto) && <span className={`queens__x${auto ? ' is-auto' : ''}`} />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <HintBanner message={hintMsg} onDismiss={dismissHint} />

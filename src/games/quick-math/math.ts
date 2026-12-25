@@ -77,14 +77,21 @@ function buildOperands(op: Op, level: number): { left: number; right: number; an
   }
 }
 
-// Four distinct options: the answer plus tempting near-misses.
-function buildOptions(answer: number): number[] {
-  const options = [answer];
-  const deltas = shuffle([1, -1, 2, -2, 3, -3, 4, 5, 10, -10]);
+// Slips people actually make: a times table read one row off, or a forgotten
+// carry. Without these, the odd/even digit alone often gives the answer away.
+function likelySlips(op: Op, left: number, right: number, answer: number): number[] {
+  if (op === 'mul') return [answer + left, answer - left, answer + right, answer - right];
+  if (op === 'div') return [answer + 1, answer - 1];
+  return answer >= 10 ? [answer + 10, answer - 10] : [];
+}
 
-  for (const d of deltas) {
+// Four distinct options: the answer, up to two likely slips, then near misses.
+function buildOptions(answer: number, slips: number[]): number[] {
+  const options = [answer];
+  const near = shuffle([1, -1, 2, -2, 3, -3, 4, 5]).map((d) => answer + d);
+
+  for (const value of [...shuffle(slips).slice(0, 2), ...near]) {
     if (options.length >= 4) break;
-    const value = answer + d;
     if (value >= 0 && !options.includes(value)) options.push(value);
   }
 
@@ -101,7 +108,7 @@ function buildOptions(answer: number): number[] {
 export function createMathChallenge(level: number): MathChallenge {
   const op = pick(opsForLevel(level));
   const { left, right, answer } = buildOperands(op, level);
-  const options = buildOptions(answer);
+  const options = buildOptions(answer, likelySlips(op, left, right, answer));
 
   return {
     left,

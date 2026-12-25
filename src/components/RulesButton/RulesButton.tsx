@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import EditorialModal from '../EditorialModal/EditorialModal';
 import { HelpIcon } from '../icons';
 import './RulesButton.scss';
 
@@ -8,7 +9,7 @@ interface RulesButtonProps {
   rules: string[];
 }
 
-// A small "how to play" button that opens the game's rules in a dialog.
+// "How to play" button that opens the puzzle's rules in a dialog.
 export default function RulesButton({ title, rules }: RulesButtonProps) {
   const [open, setOpen] = useState(false);
 
@@ -25,27 +26,20 @@ export default function RulesButton({ title, rules }: RulesButtonProps) {
       </button>
 
       {open && (
-        <div
-          className="rules-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`How to play: ${title}`}
-          onClick={() => setOpen(false)}
+        <EditorialModal
+          eyebrow="PUZZLE RULES"
+          title={title}
+          onClose={() => setOpen(false)}
         >
-          <div className="rules-modal__card" onClick={(e) => e.stopPropagation()}>
-            <div className="rules-modal__head">
-              <span className="rules-modal__title">How to play · {title}</span>
-              <button className="rules-modal__close" onClick={() => setOpen(false)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <ul className="rules-modal__list">
-              {rules.map((rule) => (
-                <li key={rule}>{rule}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
+          <ul className="rules-modal__list">
+            {rules.map((rule, idx) => (
+              <li key={rule}>
+                <span className="rules-modal__num">{idx + 1}</span>
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
+        </EditorialModal>
       )}
     </>
   );

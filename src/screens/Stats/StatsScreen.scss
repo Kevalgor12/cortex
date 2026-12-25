@@ -1,100 +1,190 @@
+// Warm Bento Dashboard & Tactile Claymorphism - Stats & Achievements.
 .stats {
-  animation: rise-in 0.4s ease-out;
+  width: 100%;
+  max-width: var(--maxw-stats);
+  margin: 0 auto;
+  padding: 0 max(24px, env(safe-area-inset-left)) 0 max(24px, env(safe-area-inset-right));
+  animation: rise-in 0.35s ease-out;
 
   &__bar {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
     margin-bottom: 26px;
   }
 
   &__back {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-muted);
-    transition:
-      color 0.18s ease,
-      background 0.18s ease,
-      transform 0.18s ease;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid var(--surface-border);
+    background: #FFFFFF;
+    color: var(--ink);
+    box-shadow:
+      0 3.5px 0 var(--clay-white-lip),
+      0 8px 14px -4px rgba(28, 25, 23, 0.1),
+      var(--clay-highlight);
+    transition: transform var(--press-dur) var(--ease-press), box-shadow var(--press-dur) var(--ease-press);
 
     svg {
       width: 20px;
       height: 20px;
     }
+
     &:hover {
-      color: var(--text);
-      background: var(--surface-2);
-      transform: translateX(-2px);
+      transform: translateY(-1.5px);
+    }
+
+    &:active {
+      transform: translateY(2.5px);
+      box-shadow: 0 1px 0 var(--clay-white-lip), var(--clay-highlight);
     }
   }
 
-  &__title {
-    font-size: 1.3rem;
-    font-weight: 800;
+  &__headings {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  // Summary tiles
+  &__eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--terracotta);
+  }
+
+  &__title {
+    font-family: var(--font-display);
+    font-size: clamp(1.85rem, 4.5vw, 2.35rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--ink);
+  }
+
+  // Top 4 summary Bento tiles
   &__summary {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
     margin-bottom: 34px;
   }
 
   &__tile {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 18px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    gap: 6px;
+    padding: 20px 22px;
+    border-radius: var(--radius-card);
+    background: #FFFFFF;
+    border: 1px solid var(--surface-border);
+    box-shadow: var(--shadow-bento), inset 0 1.5px 2px rgba(255, 255, 255, 0.85);
+
+    &--terracotta {
+      background: var(--terracotta-tint);
+      border-color: rgba(224, 90, 71, 0.16);
+      .stats__tile-value { color: var(--terracotta-lip); }
+    }
+    &--ochre {
+      background: var(--ochre-tint);
+      border-color: rgba(217, 155, 38, 0.18);
+      .stats__tile-value { color: var(--ochre-lip); }
+    }
+    &--sage {
+      background: var(--sage-tint);
+      border-color: rgba(61, 139, 104, 0.16);
+      .stats__tile-value { color: var(--sage-lip); }
+    }
+    &--cobalt {
+      background: var(--cobalt-tint);
+      border-color: rgba(70, 115, 168, 0.16);
+      .stats__tile-value { color: var(--cobalt-lip); }
+    }
   }
 
   &__tile-value {
-    font-size: 1.7rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 3.6vw, 2.05rem);
     font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--ink);
   }
 
   &__tile-label {
-    font-size: 0.75rem;
-    color: var(--text-faint);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.06em;
   }
 
-  &__heading {
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--text-faint);
+  &__section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 4px;
     margin-bottom: 14px;
+    scroll-margin-top: 24px;
   }
 
-  // Per-game rows
+  &__heading {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  &__section-meta {
+    font-family: var(--font-display);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    background: var(--tray-bg);
+    box-shadow: var(--tray-shadow-subtle);
+    padding: 4px 11px;
+    border-radius: var(--radius-pill);
+  }
+
+  // Compact 3-column Bento grid of per-game stat cards
   &__games {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin-bottom: 34px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 36px;
   }
 
   &__game {
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 14px;
-    padding: 14px 16px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    padding: 18px;
+    border-radius: 22px;
+    background: var(--accent-tint, #FFFFFF);
+    border: 1px solid rgba(28, 25, 23, 0.07);
+    box-shadow: var(--shadow-bento), inset 0 1.5px 2px rgba(255, 255, 255, 0.85);
+    transition: transform var(--lift-dur) var(--ease-press), box-shadow var(--lift-dur) var(--ease-press);
+
+    &:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-bento-hover), inset 0 1.5px 2px rgba(255, 255, 255, 0.9);
+    }
+  }
+
+  &__game-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
   &__game-icon {
@@ -103,103 +193,257 @@
     width: 42px;
     height: 42px;
     flex-shrink: 0;
-    border-radius: 12px;
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 15%, var(--surface-2));
+    border-radius: 13px;
+    color: var(--accent-ink, #FFFFFF);
+    background: var(--accent, var(--cobalt));
+    box-shadow:
+      0 3.5px 0 var(--accent-lip, var(--cobalt-lip)),
+      0 6px 12px -4px rgba(28, 25, 23, 0.16),
+      var(--clay-highlight);
 
     svg {
-      width: 22px;
-      height: 22px;
+      width: 21px;
+      height: 21px;
     }
   }
 
+  &__game-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
   &__game-name {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__game-skill {
+    font-family: var(--font-display);
+    font-size: 0.64rem;
     font-weight: 700;
-    font-size: 0.98rem;
-    margin-right: auto;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-lip, var(--text-muted));
   }
 
   &__game-figures {
     display: flex;
-    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: inset 0 2px 5px rgba(28, 25, 23, 0.055), 0 1px 0 rgba(255, 255, 255, 0.85);
   }
 
   &__figure {
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
+    align-items: center;
     gap: 2px;
+    flex: 1;
   }
 
   &__figure-value {
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 1.02rem;
+    color: var(--ink);
+    line-height: 1.1;
   }
 
   &__figure-label {
-    font-size: 0.65rem;
-    color: var(--text-faint);
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: var(--text-muted);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
   }
 
-  // Achievements grid
+  // Achievements grid - warm clay badges (unlocked) & soft recessed wells (locked)
   &__achievements {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
   }
 
   &__achievement {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 16px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    opacity: 0.55;
+    gap: 8px;
+    padding: 18px;
+    border-radius: 22px;
+    background: var(--tray-bg);
+    box-shadow: var(--tray-shadow-subtle);
+    border: 1px solid rgba(28, 25, 23, 0.04);
+    color: var(--text-muted);
+    transition: transform var(--lift-dur) var(--ease-press), box-shadow var(--lift-dur) var(--ease-press);
 
     &.is-unlocked {
-      opacity: 1;
-      border-color: color-mix(in srgb, var(--warning) 35%, transparent);
-      background: linear-gradient(180deg, rgba(245, 158, 11, 0.1), var(--surface));
+      background: var(--ochre-tint);
+      border: 1px solid rgba(217, 155, 38, 0.24);
+      box-shadow:
+        0 4px 0 #E5CE95,
+        0 10px 22px -8px rgba(176, 123, 22, 0.16),
+        var(--clay-highlight);
+      color: var(--ink);
+
+      &:hover {
+        transform: translateY(-2px);
+      }
     }
+  }
+
+  &__achievement-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 2px;
   }
 
   &__achievement-icon {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
     color: var(--text-faint);
-    background: var(--surface-2);
+    background: #FFFFFF;
+    box-shadow:
+      0 2.5px 0 #D8D1C5,
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.9);
 
     svg {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
     }
 
     .is-unlocked & {
-      color: var(--warning);
-      background: color-mix(in srgb, var(--warning) 18%, transparent);
+      color: #FFFFFF;
+      background: var(--ochre);
+      box-shadow:
+        0 3.5px 0 var(--ochre-lip),
+        0 6px 12px -4px rgba(176, 123, 22, 0.32),
+        var(--clay-highlight);
+    }
+  }
+
+  &__achievement-status {
+    font-family: var(--font-display);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.6);
+    color: var(--text-faint);
+
+    .is-unlocked & {
+      background: var(--ochre-soft);
+      color: var(--ochre-lip);
     }
   }
 
   &__achievement-name {
-    font-weight: 700;
+    font-family: var(--font-display);
+    font-weight: 800;
     font-size: 0.95rem;
+    color: var(--ink);
+    line-height: 1.2;
   }
 
   &__achievement-desc {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     color: var(--text-muted);
+    line-height: 1.35;
+    margin-bottom: auto;
+  }
+
+  &__achievement-prog {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  &__achievement-track {
+    flex: 1;
+    height: 7px;
+    border-radius: var(--radius-pill);
+    background: rgba(28, 25, 23, 0.08);
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(28, 25, 23, 0.08);
+
+    .is-unlocked & {
+      background: rgba(217, 155, 38, 0.22);
+    }
+  }
+
+  &__achievement-fill {
+    width: var(--progress);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--text-faint);
+    transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    .is-unlocked & {
+      background: var(--ochre);
+    }
+  }
+
+  &__achievement-count {
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    flex-shrink: 0;
+
+    .is-unlocked & {
+      color: var(--ochre-lip);
+    }
   }
 }
 
-@media (max-width: 420px) {
-  .stats__game-figures {
+@media (max-width: 900px) {
+  .stats__summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .stats__games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats__achievements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .stats {
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+
+  .stats__games {
+    grid-template-columns: 1fr;
+  }
+
+  .stats__achievements {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  .stats__achievement {
+    padding: 14px;
   }
 }

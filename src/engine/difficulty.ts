@@ -1,5 +1,5 @@
 // Shared difficulty scaling. Each game tunes the numbers via a config; the
-// ramp logic (how a round maps to a level, and how much time a level gets)
+// ramp logic (how progress maps to a level, and how much time a level gets)
 // lives here so every game scales the same, predictable way.
 export interface DifficultyConfig {
   /** Rounds cleared before the level goes up. */
@@ -14,8 +14,9 @@ export interface DifficultyConfig {
   timeStepMs: number;
 }
 
-export function levelForRound(round: number, cfg: DifficultyConfig): number {
-  return Math.min(cfg.maxLevel, Math.floor(round / cfg.roundsPerLevel) + 1);
+/** `cleared` counts correct answers only, so a miss never makes things harder. */
+export function levelForCleared(cleared: number, cfg: DifficultyConfig): number {
+  return Math.min(cfg.maxLevel, Math.floor(cleared / cfg.roundsPerLevel) + 1);
 }
 
 export function timeForLevel(level: number, cfg: DifficultyConfig): number {

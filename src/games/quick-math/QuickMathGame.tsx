@@ -4,6 +4,7 @@ import type { GameProps } from '../../types/game';
 import { createMathChallenge, type MathChallenge } from './math';
 import GameFrame from '../../components/GameFrame/GameFrame';
 import { useChallengeGame } from '../../engine/useChallengeGame';
+import { useOptionKeys } from '../../hooks/useOptionKeys';
 import './QuickMathGame.scss';
 
 // Mental arithmetic is quick, so the clock is tighter and levels come faster.
@@ -23,6 +24,9 @@ export default function QuickMathGame({ meta, onExit }: GameProps) {
   });
 
   const { challenge, phase, selection } = game;
+  useOptionKeys(4, game.status === 'playing' && phase === 'answer', (i) =>
+    game.answer(i, i === challenge?.answerIndex),
+  );
   const result =
     phase === 'reveal' && challenge
       ? selection === challenge.answerIndex
@@ -38,8 +42,11 @@ export default function QuickMathGame({ meta, onExit }: GameProps) {
       streak={game.streak}
       lives={game.lives}
       maxLives={game.maxLives}
+      level={game.level}
+      gain={game.gain}
       bestStreak={game.bestStreak}
       highScore={game.highScore}
+      previousBest={game.previousBest}
       isNewHighScore={game.isNewHighScore}
       unlocked={game.unlocked}
       timerProgress={game.timerProgress}

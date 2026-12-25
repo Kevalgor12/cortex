@@ -4,7 +4,7 @@ import { readValue, writeValue } from './storage';
 
 // All persistent play statistics live in one namespaced object. Everything the
 // stats screen and the achievement system need is derived from here.
-export interface GameStat {
+interface GameStat {
   plays: number;
   bestScore: number;
   bestStreak: number;
@@ -14,7 +14,7 @@ export interface GameStat {
 
 export type StatsByGame = Partial<Record<GameId, GameStat>>;
 
-export interface RunResult {
+interface RunResult {
   score: number;
   bestStreak: number;
   rounds: number;

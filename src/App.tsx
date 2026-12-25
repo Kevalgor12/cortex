@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import type { GameId } from './types/game';
 
@@ -7,16 +7,22 @@ import DailyChallenge from './screens/Daily/DailyChallenge';
 import Home from './screens/Home/Home';
 import StatsScreen from './screens/Stats/StatsScreen';
 
-type View = 'home' | 'stats' | 'daily' | GameId;
+type View = 'home' | 'stats' | 'achievements' | 'daily' | GameId;
 
 export default function App() {
   const [view, setView] = useState<View>('home');
   const goHome = () => setView('home');
 
-  if (view === 'stats') {
+  // Views share one page, so a scrolled-down Home would open games half-way down.
+  // (Braces matter: scrollTo returns a promise in newer browsers.)
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [view]);
+
+  if (view === 'stats' || view === 'achievements') {
     return (
       <div className="app">
-        <StatsScreen onExit={goHome} />
+        <StatsScreen showAchievements={view === 'achievements'} onExit={goHome} />
       </div>
     );
   }
@@ -30,17 +36,17 @@ export default function App() {
   }
 
   const game = view === 'home' ? undefined : GAMES.find((g) => g.id === view);
-  const Game = game?.component;
 
   return (
     <div className="app">
-      {game && Game ? (
-        <Game meta={game} onExit={goHome} />
+      {game ? (
+        <game.component meta={game} onExit={goHome} />
       ) : (
         <Home
           games={GAMES}
           onSelect={setView}
           onOpenStats={() => setView('stats')}
+          onOpenAchievements={() => setView('achievements')}
           onOpenDaily={() => setView('daily')}
         />
       )}
